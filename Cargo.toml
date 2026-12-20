@@ -2,3 +2,7 @@
 members = ["crates/core", "crates/cli", "crates/app"]
 resolver = "3"
 
+
+# Smaller, faster debug builds: file and line in backtraces, no full debug info.
+[profile.dev]
+debug = "line-tables-only"

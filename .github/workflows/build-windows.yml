@@ -2,7 +2,13 @@ name: build-windows
 on:
   push:
     branches: [main]
+    # Docs and branding do not change the exe, so they do not need a 5 minute build.
+    paths-ignore: ['**.md', 'branding/**', 'tools/**']
   workflow_dispatch:
+# A newer push replaces a build still running for an older one.
+concurrency:
+  group: build-windows
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-latest
@@ -29,7 +35,8 @@ jobs:
       - name: Build
         run: cargo build --release
       - name: Test
-        run: cargo test --release
+        # Only the core crate has tests; the window and CLI crates would just relink.
+        run: cargo test --release -p slater-core
       - name: Smoke
         shell: bash
         run: |
