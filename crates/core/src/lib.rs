@@ -3,6 +3,8 @@
 
 use mupdf::{Colorspace, Document, Matrix};
 
+pub mod doc;
+pub mod layout;
 pub mod redact;
 pub use mupdf::Rect;
 mod redact_glyphs;

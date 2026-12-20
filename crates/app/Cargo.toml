@@ -1,0 +1,9 @@
+[package]
+name = "slater-app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+rfd = "0.18.0"
+slater-core = { version = "261219.0.0", path = "../core" }
