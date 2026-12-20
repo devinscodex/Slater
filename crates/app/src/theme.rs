@@ -1,23 +1,25 @@
-//! Slater's one theme: dark, with the colours sampled from Darkline's own window
-//! (screenshots of its dark mode, taken pixel by pixel), not from its source. There
+//! Slater's one theme: dark, using Darkline's dark tokens (rune's `theme.json`,
+//! v2 background, text and border tokens; a handful of its ~900 values). There
 //! is no light theme, no theme picker and no teal: Darkline's accent is its soft
 //! violet. "Use dark pages" recolours the page itself instead of the window.
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Visuals};
 
-/// Behind the pages, the title row and the side panel.
+/// bg-deep: behind the pages, the title row and the side panel.
 pub const CANVAS: Color32 = Color32::from_rgb(0x08, 0x08, 0x08);
 /// The active tab.
 pub const TAB: Color32 = Color32::from_rgb(0x21, 0x21, 0x21);
-/// The toolbar.
+/// bg-base: the toolbar.
 pub const CHROME: Color32 = Color32::from_rgb(0x16, 0x16, 0x16);
-/// Menus and popups.
+/// layer-01: menus and popups.
 pub const MENU: Color32 = Color32::from_rgb(0x24, 0x24, 0x24);
-/// Hovered controls.
+/// Hovered controls (Darkline layer-02).
 pub const HOVER: Color32 = Color32::from_rgb(0x2e, 0x2e, 0x2e);
-pub const BORDER: Color32 = Color32::from_rgb(0x35, 0x35, 0x35);
-pub const TEXT: Color32 = Color32::from_rgb(0xc9, 0xc9, 0xcb);
-pub const MUTED: Color32 = Color32::from_rgb(0x75, 0x75, 0x75);
+/// border-base, white at 10% over the toolbar.
+pub const BORDER: Color32 = Color32::from_rgb(0x2d, 0x2d, 0x2d);
+pub const TEXT: Color32 = Color32::from_rgb(0xfa, 0xfa, 0xfa);
+/// text-faint.
+pub const MUTED: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
 /// Current page outline and checked items.
 pub const ACCENT: Color32 = Color32::from_rgb(0xbe, 0xa2, 0xc7);
 /// A dark page: what black and white pixels become (Darkline's page is #18181a).
