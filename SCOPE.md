@@ -7,7 +7,7 @@ code reference; we do not fork it.
 ## In
 - Viewer: tabs, continuous scroll, zoom, search, outline/bookmarks, Pages|Outline panel.
 - Pages per row: Auto, 1, 2, 4, 8, 16. Cover page alone and right to left (later, not Phase 0/1).
-- Themes: Flexoki Dark (default) and Gruvbox Light only.
+- One dark UI theme, taken from Darkline. No light theme and no theme picker. A "Use dark pages" toggle (as in Darkline) recolours the page itself.
 - Redaction with a verification gate (second reader, fail closed). Phase 0.
 - Text editing of existing PDF text (last phase, but in scope).
 - Forms fill, print, single-instance handoff.
