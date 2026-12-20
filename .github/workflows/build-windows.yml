@@ -1,0 +1,38 @@
+name: build-windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+          cargo --version
+      - name: Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: win-${{ hashFiles('Cargo.lock') }}
+      - name: Build
+        run: cargo build --release
+      - name: Test
+        run: cargo test --release
+      - name: Smoke
+        shell: bash
+        run: |
+          ./target/release/slater.exe info tests/fixtures/basic3page.pdf
+          ./target/release/slater.exe render tests/fixtures/basic3page.pdf 0 smoke.png
+          test -s smoke.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slater-windows
+          path: target/release/slater.exe
