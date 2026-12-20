@@ -34,3 +34,9 @@ Slater stays small, readable and boring. These rules are checked by
 - The redaction verifier must read with something other than MuPDF, or it is not independent.
 - Property tests and fuzzing only where they pay: the redaction sweep and file parsing.
 - Windows CI is the only build that counts.
+
+## Versions
+- Versions are dates: `YYMMDD.N.0` (for example `261219.0.0`). The first number is the day of
+  the release; a second release the same day bumps `N`. `slater --version` prints it.
+- Windows file-version fields hold 16-bit numbers, so the installer maps `261219.N` to
+  `26.1219.N.0`.

@@ -3,6 +3,11 @@
 
 use mupdf::{Colorspace, Document, Matrix};
 
+pub mod redact;
+pub use mupdf::Rect;
+mod redact_glyphs;
+mod redact_verify;
+
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 /// Basic facts about a document.
