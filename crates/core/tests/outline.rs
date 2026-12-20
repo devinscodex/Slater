@@ -17,7 +17,7 @@ fn two_pages_with_outline(path: &std::path::Path) {
     let outlines = d.new_object_id();
     let child = d.add_object(dictionary! {
         "Title" => Object::string_literal("Second"), "Parent" => outlines,
-        "Dest" => vec![kids[1].clone(), "Fit".into()],
+        "Dest" => vec![kids[1].clone(), "XYZ".into(), 0.into(), 150.into(), Object::Null],
     });
     let first = d.add_object(dictionary! {
         "Title" => Object::string_literal("First"), "Parent" => outlines,
@@ -30,7 +30,10 @@ fn two_pages_with_outline(path: &std::path::Path) {
 }
 
 #[test]
-fn outline_is_flattened_with_levels_and_pages() {
+/// A /XYZ destination at 150 on a 200 pt page (PDF counts up from the bottom)
+/// is a heading 50 pt below the top of the page.
+#[test]
+fn outline_is_flattened_with_levels_pages_and_heading_position() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("o.pdf");
     two_pages_with_outline(&p);
@@ -38,8 +41,8 @@ fn outline_is_flattened_with_levels_and_pages() {
     assert_eq!(
         doc.outline(),
         vec![
-            OutlineItem { level: 0, title: "First".into(), page: 0 },
-            OutlineItem { level: 1, title: "Second".into(), page: 1 },
+            OutlineItem { level: 0, title: "First".into(), page: Some(0), top: None },
+            OutlineItem { level: 1, title: "Second".into(), page: Some(1), top: Some(50.0) },
         ]
     );
 }

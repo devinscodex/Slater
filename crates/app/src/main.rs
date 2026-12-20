@@ -5,9 +5,15 @@
 
 mod app;
 mod cache;
+mod home;
 mod icons;
 mod log;
+mod pages;
+mod panel;
 mod recent;
+mod settings;
+mod settings_keys;
+mod store;
 mod tab;
 mod theme;
 

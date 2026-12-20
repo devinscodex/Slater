@@ -8,6 +8,7 @@
 //! Reflowable formats (EPUB, MOBI, FB2) are laid out to a fixed page size on
 //! open; changing that size later needs a re-layout, which is not done yet.
 
+use mupdf::destination::DestinationKind;
 use mupdf::{Colorspace, Document, Matrix};
 
 /// Page size used to lay out reflowable books, in points (A5-ish, readable).
@@ -19,13 +20,15 @@ pub struct Doc {
     sizes: Vec<(f32, f32)>,
 }
 
-/// One line of the table of contents: nesting depth (0 = top), title, and the
-/// 0-based page it points at.
+/// One line of the table of contents: nesting depth (0 = top), title, the
+/// 0-based page it points at (none when it points nowhere), and how far down
+/// that page, in points, the heading sits (none when the file does not say).
 #[derive(Debug, PartialEq)]
 pub struct OutlineItem {
     pub level: usize,
     pub title: String,
-    pub page: usize,
+    pub page: Option<usize>,
+    pub top: Option<f32>,
 }
 
 /// An RGBA image, row-major, 4 bytes a pixel.
@@ -59,13 +62,19 @@ impl Doc {
     }
 
     /// The table of contents (PDF bookmarks, EPUB navigation), flattened in
-    /// reading order. Entries that point nowhere are kept with page 0.
+    /// reading order. An entry that points nowhere keeps `page: None`, so it is
+    /// never mistaken for page 1.
     pub fn outline(&self) -> Vec<OutlineItem> {
         fn walk(doc: &Doc, items: &[mupdf::outline::Outline], level: usize, out: &mut Vec<OutlineItem>) {
             for o in items {
                 let dest = o.dest.or_else(|| o.uri.as_deref().and_then(|u| doc.inner.resolve_link(u).ok().flatten()));
-                let page = dest.map_or(0, |d| d.loc.page_number as usize).min(doc.page_count().saturating_sub(1));
-                out.push(OutlineItem { level, title: o.title.trim().to_string(), page });
+                let page = dest.map(|d| (d.loc.page_number as usize).min(doc.page_count().saturating_sub(1)));
+                let top = dest.and_then(|d| match d.kind {
+                    DestinationKind::XYZ { top, .. } | DestinationKind::FitH { top } | DestinationKind::FitBH { top } => top,
+                    DestinationKind::FitR { top, .. } => Some(top),
+                    _ => None,
+                });
+                out.push(OutlineItem { level, title: o.title.trim().to_string(), page, top });
                 walk(doc, &o.down, level + 1, out);
             }
         }

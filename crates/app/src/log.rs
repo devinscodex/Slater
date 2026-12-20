@@ -9,10 +9,14 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_BYTES: u64 = 512 * 1024;
+
+/// Extra detail goes to the log only when this is on (Settings > Troubleshooting).
+static DEBUG: AtomicBool = AtomicBool::new(false);
 
 static PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
 
@@ -56,6 +60,17 @@ pub fn line(msg: &str) {
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(file) {
         let _ = writeln!(f, "{secs} {msg}");
+    }
+}
+
+pub fn set_debug(on: bool) {
+    DEBUG.store(on, Ordering::Relaxed);
+}
+
+/// Like `line`, but only when debug logging is on.
+pub fn debug(msg: &str) {
+    if DEBUG.load(Ordering::Relaxed) {
+        line(&format!("debug {msg}"));
     }
 }
 

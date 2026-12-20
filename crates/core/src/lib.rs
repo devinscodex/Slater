@@ -4,7 +4,10 @@
 use mupdf::{Colorspace, Document, Matrix};
 
 pub mod doc;
+pub mod keys;
 pub mod layout;
+pub mod outline_view;
+pub mod prefs;
 pub mod redact;
 pub use mupdf::Rect;
 mod redact_glyphs;

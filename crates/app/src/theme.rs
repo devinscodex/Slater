@@ -15,6 +15,12 @@ pub const CHROME: Color32 = Color32::from_rgb(0x16, 0x16, 0x16);
 pub const MENU: Color32 = Color32::from_rgb(0x24, 0x24, 0x24);
 /// Hovered controls (Darkline layer-02).
 pub const HOVER: Color32 = Color32::from_rgb(0x2e, 0x2e, 0x2e);
+/// text-muted, for secondary labels.
+pub const SECONDARY: Color32 = Color32::from_rgb(0xae, 0xae, 0xae);
+/// The side panel width, as Darkline's.
+pub const SIDEBAR_W: f32 = 260.0;
+/// A selected row: white at 10% over the panel (Darkline's overlay-pressed).
+pub const PRESSED: Color32 = Color32::from_rgb(0x22, 0x22, 0x22);
 /// border-base, white at 10% over the toolbar.
 pub const BORDER: Color32 = Color32::from_rgb(0x2d, 0x2d, 0x2d);
 pub const TEXT: Color32 = Color32::from_rgb(0xfa, 0xfa, 0xfa);
@@ -63,5 +69,8 @@ pub fn apply(ctx: &egui::Context) {
         sc.interact_handle_opacity = 1.0;
     });
     v.menu_corner_radius = CornerRadius::same(8);
+    // Ctrl+plus, Ctrl+minus and Ctrl+0 are Slater's own commands (they zoom the
+    // page, and can be changed in Settings), not egui's whole-interface zoom.
+    ctx.options_mut(|o| o.zoom_with_keyboard = false);
     ctx.set_visuals(v);
 }

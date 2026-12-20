@@ -20,11 +20,14 @@ pub struct Arrange {
     /// Pages per row; 1 means a single column.
     pub per_row: usize,
     pub cover_alone: bool,
+    /// Room under every page, in points, for its number (the app sets this in
+    /// grid views, where pages are numbered; 0 elsewhere).
+    pub label: f32,
 }
 
 impl Default for Arrange {
     fn default() -> Self {
-        Arrange { per_row: 1, cover_alone: false }
+        Arrange { per_row: 1, cover_alone: false, label: 0.0 }
     }
 }
 
@@ -72,7 +75,7 @@ pub fn layout(sizes: &[(f32, f32)], a: Arrange) -> Layout {
     let mut y = 0.0;
     for h in &row_h {
         tops.push(y);
-        y += h + GAP;
+        y += h + a.label + GAP;
     }
     let pages = slots
         .iter()
@@ -107,16 +110,16 @@ pub fn auto_per_row(sizes: &[(f32, f32)], avail_width: f32, zoom: f32) -> usize 
         .unwrap_or(1)
 }
 
-/// Index of the page whose rows contain content y (points), for the page box.
-/// Rows above the first page return 0; below the last, the last page.
+/// The first page of the row that contains content y (points). Above the
+/// first row it is page 0; below the last, the first page of the last row.
 pub fn page_at(l: &Layout, y: f32) -> usize {
-    let mut best = 0;
+    let mut best: Option<(f32, usize)> = None;
     for (i, p) in l.pages.iter().enumerate() {
-        if p.y <= y {
-            best = i;
+        if p.y <= y && best.is_none_or(|(by, _)| p.y > by) {
+            best = Some((p.y, i));
         }
     }
-    best
+    best.map_or(0, |(_, i)| i)
 }
 
 #[cfg(test)]
@@ -144,6 +147,14 @@ mod tests {
     }
 
     #[test]
+    fn label_room_is_added_under_every_row() {
+        let a = Arrange { per_row: 2, label: 10.0, ..Arrange::default() };
+        let l = layout(&[A4; 4], a);
+        assert_eq!(l.pages[2].y, 842.0 + 10.0 + GAP);
+        assert_eq!(l.height, 2.0 * 842.0 + 2.0 * 10.0 + GAP);
+    }
+
+    #[test]
     fn cover_alone_sits_on_the_right_of_row_one() {
         let a = Arrange { per_row: 2, cover_alone: true, ..Arrange::default() };
         let l = layout(&[A4; 4], a);
@@ -155,7 +166,7 @@ mod tests {
 
     #[test]
     fn cover_does_nothing_with_one_per_row() {
-        let a = Arrange { per_row: 1, cover_alone: true };
+        let a = Arrange { per_row: 1, cover_alone: true, ..Arrange::default() };
         assert_eq!(layout(&[A4; 3], a), layout(&[A4; 3], Arrange::default()));
     }
 

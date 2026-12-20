@@ -24,11 +24,8 @@ pub fn load() -> Vec<PathBuf> {
         .collect()
 }
 
-/// Put `path` at the front of the list and save it.
-pub fn add(list: &mut Vec<PathBuf>, path: &Path) {
-    list.retain(|p| p != path);
-    list.insert(0, path.to_path_buf());
-    list.truncate(MAX);
+/// Write the list.
+pub fn save(list: &[PathBuf]) {
     if let Some(f) = file() {
         if let Some(dir) = f.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -36,4 +33,12 @@ pub fn add(list: &mut Vec<PathBuf>, path: &Path) {
         let text: Vec<String> = list.iter().map(|p| p.to_string_lossy().into_owned()).collect();
         let _ = std::fs::write(f, text.join("\n"));
     }
+}
+
+/// Put `path` at the front of the list and save it.
+pub fn add(list: &mut Vec<PathBuf>, path: &Path) {
+    list.retain(|p| p != path);
+    list.insert(0, path.to_path_buf());
+    list.truncate(MAX);
+    save(list);
 }
