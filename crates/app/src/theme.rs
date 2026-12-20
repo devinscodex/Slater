@@ -1,30 +1,36 @@
-//! Slater's one theme: dark. Colours are Darkline's dark palette (MIT OR
-//! Apache-2.0, crates/rune-view/src/theme.rs), with the chrome surfaces derived
-//! from its canvas colour. There is no light theme and no theme picker; the "Use
-//! dark pages" setting recolours the page itself instead.
+//! Slater's one theme: dark, with the colours sampled from Darkline's own window
+//! (screenshots of its dark mode, taken pixel by pixel), not from its source. There
+//! is no light theme, no theme picker and no teal: Darkline's accent is its soft
+//! violet. "Use dark pages" recolours the page itself instead of the window.
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Visuals};
 
-pub const CANVAS: Color32 = Color32::from_rgb(0x14, 0x15, 0x18);
-/// Toolbar, tab row and side panel: one step lighter than the canvas.
-pub const CHROME: Color32 = Color32::from_rgb(0x1b, 0x1c, 0x20);
-/// Hovered chrome controls.
-pub const HOVER: Color32 = Color32::from_rgb(0x2a, 0x2c, 0x32);
-pub const BORDER: Color32 = Color32::from_rgb(0x2e, 0x30, 0x36);
-pub const TEXT: Color32 = Color32::from_rgb(0xee, 0xf0, 0xf4);
-pub const MUTED: Color32 = Color32::from_rgb(0x9a, 0xa0, 0xab);
-/// Darkline's dark accent (teal): focus ring, current page, checked items.
-pub const ACCENT: Color32 = Color32::from_rgb(0x2d, 0xd4, 0xbf);
+/// Behind the pages, the title row and the side panel.
+pub const CANVAS: Color32 = Color32::from_rgb(0x08, 0x08, 0x08);
+/// The toolbar.
+pub const CHROME: Color32 = Color32::from_rgb(0x16, 0x16, 0x16);
+/// Menus and popups.
+pub const MENU: Color32 = Color32::from_rgb(0x24, 0x24, 0x24);
+/// Hovered controls.
+pub const HOVER: Color32 = Color32::from_rgb(0x2e, 0x2e, 0x2e);
+pub const BORDER: Color32 = Color32::from_rgb(0x35, 0x35, 0x35);
+pub const TEXT: Color32 = Color32::from_rgb(0xc9, 0xc9, 0xcb);
+pub const MUTED: Color32 = Color32::from_rgb(0x75, 0x75, 0x75);
+/// Current page outline and checked items.
+pub const ACCENT: Color32 = Color32::from_rgb(0xbe, 0xa2, 0xc7);
+/// A dark page: what black and white pixels become (Darkline's page is #18181a).
+pub const PAGE_BLACK_TO: [u8; 3] = [0xc9, 0xc9, 0xcb];
+pub const PAGE_WHITE_TO: [u8; 3] = [0x18, 0x18, 0x1a];
 
 pub fn apply(ctx: &egui::Context) {
     let mut v = Visuals::dark();
     v.panel_fill = CHROME;
-    v.window_fill = CHROME;
+    v.window_fill = MENU;
     v.extreme_bg_color = CANVAS;
     v.faint_bg_color = CHROME;
     v.override_text_color = Some(TEXT);
     v.window_stroke = Stroke::new(1.0, BORDER);
-    v.selection.bg_fill = ACCENT.gamma_multiply(0.35);
+    v.selection.bg_fill = ACCENT.gamma_multiply(0.30);
     v.selection.stroke = Stroke::new(1.0, ACCENT);
     v.hyperlink_color = ACCENT;
     for w in [&mut v.widgets.inactive, &mut v.widgets.noninteractive] {
@@ -33,13 +39,12 @@ pub fn apply(ctx: &egui::Context) {
         w.bg_stroke = Stroke::NONE;
         w.corner_radius = CornerRadius::same(4);
     }
-    v.widgets.hovered.bg_fill = HOVER;
-    v.widgets.hovered.weak_bg_fill = HOVER;
-    v.widgets.hovered.bg_stroke = Stroke::NONE;
-    v.widgets.hovered.corner_radius = CornerRadius::same(4);
-    v.widgets.active.bg_fill = HOVER;
-    v.widgets.active.weak_bg_fill = HOVER;
-    v.widgets.active.corner_radius = CornerRadius::same(4);
+    for w in [&mut v.widgets.hovered, &mut v.widgets.active] {
+        w.bg_fill = HOVER;
+        w.weak_bg_fill = HOVER;
+        w.bg_stroke = Stroke::NONE;
+        w.corner_radius = CornerRadius::same(4);
+    }
     v.menu_corner_radius = CornerRadius::same(8);
     ctx.set_visuals(v);
 }

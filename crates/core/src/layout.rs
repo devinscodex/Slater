@@ -6,8 +6,8 @@
 //! Units are points at zoom 1.0; multiply by the zoom to get screen pixels.
 //! Rows are as tall as their tallest page, columns as wide as the widest page, so
 //! a mixed-size document stays on a grid. `cover_alone` puts page 1 by itself on
-//! the right of the first row, as a book's cover sits; `right_to_left` mirrors
-//! every row. Both only matter with more than one page per row.
+//! the right of the first row, as a book's cover sits; it only matters with more
+//! than one page per row.
 
 /// The choices in the Pages per row panel besides Auto.
 pub const PER_ROW_CHOICES: [usize; 5] = [1, 2, 4, 8, 16];
@@ -20,12 +20,11 @@ pub struct Arrange {
     /// Pages per row; 1 means a single column.
     pub per_row: usize,
     pub cover_alone: bool,
-    pub right_to_left: bool,
 }
 
 impl Default for Arrange {
     fn default() -> Self {
-        Arrange { per_row: 1, cover_alone: false, right_to_left: false }
+        Arrange { per_row: 1, cover_alone: false }
     }
 }
 
@@ -50,12 +49,11 @@ fn slots(count: usize, a: Arrange) -> Vec<(usize, usize)> {
     let cover = a.cover_alone && cols > 1;
     (0..count)
         .map(|i| {
-            let (row, col) = match (cover, i) {
+            match (cover, i) {
                 (true, 0) => (0, cols - 1),
                 (true, _) => ((i - 1) / cols + 1, (i - 1) % cols),
                 (false, _) => (i / cols, i % cols),
-            };
-            (row, if a.right_to_left && cols > 1 { cols - 1 - col } else { col })
+            }
         })
         .collect()
 }
@@ -156,16 +154,8 @@ mod tests {
     }
 
     #[test]
-    fn right_to_left_mirrors_rows() {
-        let a = Arrange { per_row: 2, right_to_left: true, ..Arrange::default() };
-        let l = layout(&[A4; 2], a);
-        assert_eq!(l.pages[0].x, 595.0 + GAP);
-        assert_eq!(l.pages[1].x, 0.0);
-    }
-
-    #[test]
-    fn cover_and_rtl_do_nothing_with_one_per_row() {
-        let a = Arrange { per_row: 1, cover_alone: true, right_to_left: true };
+    fn cover_does_nothing_with_one_per_row() {
+        let a = Arrange { per_row: 1, cover_alone: true };
         assert_eq!(layout(&[A4; 3], a), layout(&[A4; 3], Arrange::default()));
     }
 

@@ -29,7 +29,7 @@ to PNG, on Linux. The Windows build is being brought up. Everything under
 
 **Reading**
 - Tabs, continuous scroll, smooth zoom, search, outline and a Pages | Outline panel.
-- Pages per row: Auto, 1, 2, 4, 8, 16, plus cover page alone and right to left.
+- Pages per row: Auto, 1, 2, 4, 8, 16, plus cover page alone.
 - One dark UI theme (Darkline's), no theme picker. A "Use dark pages" toggle recolours the page itself.
 - Portable build: one `slater.exe` that keeps its settings in a folder beside it.
 

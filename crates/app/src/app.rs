@@ -13,6 +13,7 @@ use slater_core::doc::Doc;
 use slater_core::layout::{self, Arrange, Layout, PER_ROW_CHOICES};
 
 use crate::icons::{icon_button, Icon};
+use crate::log;
 use crate::theme;
 
 const MIN_ZOOM: f32 = 0.1;
@@ -98,7 +99,14 @@ impl App {
     }
 
     fn open(&mut self, path: PathBuf) {
-        match Doc::open(&path.to_string_lossy()) {
+        let started = std::time::Instant::now();
+        log::line(&format!("open {}", path.display()));
+        let result = Doc::open(&path.to_string_lossy());
+        match &result {
+            Ok(d) => log::line(&format!("opened {} pages in {:?}", d.page_count(), started.elapsed())),
+            Err(e) => log::line(&format!("open failed after {:?}: {e}", started.elapsed())),
+        }
+        match result {
             Ok(doc) => {
                 self.doc = Some(doc);
                 self.path = Some(path);
@@ -115,10 +123,12 @@ impl App {
     }
 
     fn pick_file(&mut self) {
-        if let Some(p) = rfd::FileDialog::new()
+        log::line("file dialog opened");
+        let picked = rfd::FileDialog::new()
             .add_filter("Documents", &["pdf", "epub", "xps", "cbz", "mobi", "fb2"])
-            .pick_file()
-        {
+            .pick_file();
+        log::line(&format!("file dialog returned {picked:?}"));
+        if let Some(p) = picked {
             self.open(p);
         }
     }
@@ -156,7 +166,7 @@ impl App {
         *budget -= 1;
         let mut img = self.doc.as_ref()?.render(page, scale).ok()?;
         if self.dark_pages {
-            slater_core::doc::recolor(&mut img, [0xee, 0xf0, 0xf4], [0x1f, 0x20, 0x24]); // text light, paper dark
+            slater_core::doc::recolor(&mut img, theme::PAGE_BLACK_TO, theme::PAGE_WHITE_TO);
         }
         let color = egui::ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
         let tex = ctx.load_texture(format!("p{}@{}", key.page, key.scale), color, TextureOptions::LINEAR);
@@ -274,7 +284,6 @@ impl App {
             });
             if self.arrange.per_row > 1 {
                 ui.checkbox(&mut self.arrange.cover_alone, "Cover page alone");
-                ui.checkbox(&mut self.arrange.right_to_left, "Right to left");
             }
         });
     }
@@ -379,12 +388,14 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.handle_input(&ctx);
 
-        egui::Panel::top("tabs").show(ui, |ui| self.tab_row(ui));
-        egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
+        let frame = |c| egui::Frame::new().fill(c).inner_margin(egui::Margin::symmetric(8, 4));
+        egui::Panel::top("tabs").frame(frame(theme::CANVAS)).show(ui, |ui| self.tab_row(ui));
+        egui::Panel::top("toolbar").frame(frame(theme::CHROME)).show(ui, |ui| self.toolbar(ui));
         if self.panel_open {
             egui::Panel::left("panel")
                 .exact_size(PANEL_WIDTH)
                 .resizable(false)
+                .frame(frame(theme::CANVAS))
                 .show(ui, |ui| self.side_panel(ui));
         }
         egui::CentralPanel::default()
