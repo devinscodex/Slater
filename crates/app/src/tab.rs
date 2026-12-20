@@ -9,6 +9,7 @@
 
 use std::path::PathBuf;
 
+use eframe::egui::Pos2;
 use slater_core::doc::{Doc, OutlineItem};
 use slater_core::layout::{self, Arrange, Layout};
 use slater_core::outline_view;
@@ -30,6 +31,8 @@ pub enum Fit {
     Width,
     /// The current pages-per-row row fills the window (after choosing a count).
     Columns,
+    /// One page, or a spread, fits the window whole (width and height), as Darkline's "fit page".
+    Page,
 }
 
 /// A request to scroll, applied by the page view next frame.
@@ -42,6 +45,8 @@ pub enum Scroll {
     Page(usize),
     /// Scroll only as far as needed to show this page's row.
     Reveal(usize),
+    /// Scroll to this offset in pixels (x, y): a zoom keeping the point under the pointer still.
+    At(f32, f32),
 }
 
 pub struct Tab {
@@ -72,9 +77,14 @@ pub struct Tab {
     pub page_box: String,
     /// The page the side panel last scrolled to, so it follows the view but not a click in itself.
     pub panel_seen: usize,
-    /// Scroll offset and window height in pixels, as of the last frame.
+    /// Scroll offset, size and screen position of the page area in pixels, as of the last frame.
     pub scroll_y: f32,
+    pub scroll_x: f32,
     pub view_h: f32,
+    pub view_w: f32,
+    pub view_origin: Pos2,
+    /// When the layout last changed by zooming (seconds), so a run of wheel notches steps once each pause.
+    last_step: f64,
 }
 
 impl Tab {
@@ -106,7 +116,11 @@ impl Tab {
             page_box: "1".into(),
             panel_seen: usize::MAX,
             scroll_y: 0.0,
+            scroll_x: 0.0,
             view_h: 0.0,
+            view_w: 0.0,
+            view_origin: Pos2::ZERO,
+            last_step: -1.0,
         })
     }
 
@@ -126,7 +140,11 @@ impl Tab {
     pub fn set_per_row(&mut self, n: usize) {
         self.auto_columns = false;
         self.arrange.per_row = n;
-        self.fit = Fit::Columns;
+        self.fit = match n {
+            1 => Fit::Width,
+            2 => Fit::Page,
+            _ => Fit::Columns,
+        };
         self.scroll = Some(Scroll::Page(self.current_page));
     }
 
@@ -173,14 +191,6 @@ impl Tab {
     /// a pending fit. `avail` is the width of the page area in pixels.
     pub fn update_layout(&mut self, avail: f32) {
         let inner = (avail - 2.0 * PAD).max(1.0);
-        if self.auto_columns {
-            let before = self.arrange.per_row;
-            self.arrange.per_row = layout::auto_per_row(self.doc.page_sizes(), inner, self.zoom);
-            if before != self.arrange.per_row && self.scroll.is_none() {
-                // Rows re-flow; keep the page you were on in view.
-                self.scroll = Some(Scroll::Page(self.current_page));
-            }
-        }
         self.arrange.label = if self.is_grid() { LABEL_PX / self.zoom } else { 0.0 };
         self.relayout();
         // A chosen count is fitted once: the width of the columns does not depend on the room for numbers.
@@ -197,7 +207,88 @@ impl Tab {
                     self.set_zoom(inner / self.layout.width);
                 }
             }
+            Fit::Page => {
+                let z = self.fit_page(self.arrange.per_row);
+                self.set_zoom(z);
+            }
         }
+    }
+
+    /// The zoom at which `n` pages per row fill the window: a column or a spread
+    /// whole (width and height of the current page), a grid by its width.
+    fn fit_page(&self, n: usize) -> f32 {
+        let sizes = self.doc.page_sizes();
+        let col_w = sizes.iter().map(|s| s.0).fold(1.0, f32::max);
+        let width = n as f32 * col_w + (n - 1) as f32 * layout::GAP;
+        let zw = (self.view_w - 2.0 * PAD).max(1.0) / width;
+        if n >= 4 {
+            return zw;
+        }
+        // The row holding the current page: its tallest page decides the height.
+        let first = self.current_page / n * n;
+        let h = sizes.get(first..(first + n).min(sizes.len())).unwrap_or_default().iter().map(|s| s.1).fold(1.0, f32::max);
+        zw.min((self.view_h - 2.0 * PAD).max(1.0) / h)
+    }
+
+    /// Zoom by factor `f` about `anchor` (a point in the page area, or its middle).
+    ///
+    /// Auto moves along a ladder as Darkline's does: a column zooms freely down to
+    /// its fit-page size, below that it becomes a spread, then 4, 8 and 16 per row,
+    /// each fitted to the window, so no gap is left at the edges; zooming in climbs
+    /// back. With a count chosen the columns stay and only the zoom changes.
+    pub fn zoom_by(&mut self, f: f32, anchor: Option<Pos2>, now: f64) {
+        let (z, n, up) = (self.zoom, self.arrange.per_row, f > 1.0);
+        let free = |me: &mut Tab, nz: f32| me.free_zoom(nz, anchor);
+        if !self.auto_columns || self.view_w <= 0.0 {
+            return free(self, z * f);
+        }
+        let can_step = now - self.last_step > 0.2;
+        match n {
+            1 => {
+                let single = self.fit_page(1);
+                if up {
+                    free(self, z * f);
+                } else if z > single * 1.01 {
+                    free(self, (z * f).max(single));
+                } else if can_step {
+                    self.rearrange(2, now);
+                }
+            }
+            2 => {
+                let spread = self.fit_page(2);
+                if z > spread * 1.01 {
+                    free(self, if up { z * f } else { (z * f).max(spread) });
+                } else if can_step {
+                    self.rearrange(if up { 1 } else { 4 }, now);
+                }
+            }
+            _ => {
+                let to = if up { n / 2 } else { (n * 2).min(16) };
+                if to != n && can_step {
+                    self.rearrange(to, now);
+                }
+            }
+        }
+    }
+
+    /// Show `n` pages per row fitted to the window, keeping the current page in view.
+    fn rearrange(&mut self, n: usize, now: f64) {
+        self.arrange.per_row = n;
+        self.fit = if n >= 4 { Fit::Columns } else { Fit::Page };
+        self.scroll = Some(Scroll::Page(self.current_page));
+        self.last_step = now;
+    }
+
+    /// Set the zoom, keeping the content under `anchor` where it is on screen.
+    fn free_zoom(&mut self, nz: f32, anchor: Option<Pos2>) {
+        let old = self.zoom.max(MIN_ZOOM);
+        self.set_zoom(nz);
+        if (self.zoom - old).abs() < f32::EPSILON {
+            return;
+        }
+        let p = anchor.map_or((self.view_w / 2.0, self.view_h / 2.0), |a| (a.x - self.view_origin.x, a.y - self.view_origin.y));
+        let (cx, cy) = ((self.scroll_x + p.0 - PAD) / old, (self.scroll_y + p.1 - PAD) / old);
+        self.scroll = Some(Scroll::At((cx * self.zoom + PAD - p.0).max(0.0), (cy * self.zoom + PAD - p.1).max(0.0)));
     }
 
     fn relayout(&mut self) {

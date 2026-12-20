@@ -17,6 +17,12 @@ const PREVIEW_SIDE: f32 = 640.0;
 /// Gap left above a page scrolled to, in pixels.
 const TOP_GAP: f32 = 12.0;
 
+/// Where a pending scroll request lands.
+enum Target {
+    Y(f32),
+    At(f32, f32),
+}
+
 impl App {
     /// The paper colour behind a page while its image loads.
     pub(crate) fn paper(&self) -> Color32 {
@@ -79,8 +85,10 @@ impl App {
         let ctx = ui.ctx().clone();
         let (z, ppp) = (self.tabs[t].zoom, ctx.pixels_per_point());
         let mut area = egui::ScrollArea::both().id_salt(self.tabs[t].id).auto_shrink([false, false]);
-        if let Some(o) = self.scroll_target(t) {
-            area = area.vertical_scroll_offset(o.max(0.0));
+        match self.scroll_target(t) {
+            Some(Target::Y(o)) => area = area.vertical_scroll_offset(o.max(0.0)),
+            Some(Target::At(x, y)) => area = area.vertical_scroll_offset(y.max(0.0)).horizontal_scroll_offset(x.max(0.0)),
+            None => {}
         }
         let paper = self.paper();
         let mut budget = PIXELS_PER_FRAME;
@@ -129,25 +137,29 @@ impl App {
         });
         let tab = &mut self.tabs[t];
         tab.scroll_y = out.state.clamped_offset().y;
+        tab.scroll_x = out.state.clamped_offset().x;
+        tab.view_w = out.inner_rect.width();
+        tab.view_origin = out.inner_rect.min;
         tab.view_h = out.inner_rect.height();
         tab.update_current();
     }
 
     /// The vertical scroll offset a pending request asks for, in pixels, if any.
-    fn scroll_target(&mut self, t: usize) -> Option<f32> {
+    fn scroll_target(&mut self, t: usize) -> Option<Target> {
         let tab = &mut self.tabs[t];
         let z = tab.zoom;
         match tab.scroll.take()? {
-            Scroll::Top(y) => Some(y * z + PAD - TOP_GAP),
-            Scroll::Page(i) => tab.layout.pages.get(i).map(|p| p.y * z + PAD - TOP_GAP),
+            Scroll::At(x, y) => Some(Target::At(x, y)),
+            Scroll::Top(y) => Some(Target::Y(y * z + PAD - TOP_GAP)),
+            Scroll::Page(i) => tab.layout.pages.get(i).map(|p| Target::Y(p.y * z + PAD - TOP_GAP)),
             Scroll::Reveal(i) => {
                 let p = tab.layout.pages.get(i)?;
                 let top = p.y * z + PAD;
                 let bottom = top + p.h * z + LABEL_PX + 8.0;
                 if top - TOP_GAP < tab.scroll_y {
-                    Some(top - TOP_GAP)
+                    Some(Target::Y(top - TOP_GAP))
                 } else if bottom + TOP_GAP > tab.scroll_y + tab.view_h {
-                    Some(bottom + TOP_GAP - tab.view_h)
+                    Some(Target::Y(bottom + TOP_GAP - tab.view_h))
                 } else {
                     None
                 }

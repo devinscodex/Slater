@@ -156,23 +156,26 @@ impl App {
                 self.settings.open = false;
                 ctx.memory_mut(|m| m.request_focus(Id::unique(PAGE_BOX)));
             }
-            Command::ZoomIn => self.zoom_by(ZOOM_STEP),
-            Command::ZoomOut => self.zoom_by(1.0 / ZOOM_STEP),
+            Command::ZoomIn => self.zoom_by(ctx, ZOOM_STEP, None),
+            Command::ZoomOut => self.zoom_by(ctx, 1.0 / ZOOM_STEP, None),
             Command::FitWidth if n > 0 => self.tabs[self.active].fit = Fit::Width,
             Command::Settings => self.settings.open = !self.settings.open,
             _ => {}
         }
     }
 
-    fn zoom_by(&mut self, f: f32) {
+    fn zoom_by(&mut self, ctx: &egui::Context, f: f32, anchor: Option<egui::Pos2>) {
+        let now = ctx.input(|i| i.time);
         if let Some(t) = self.tabs.get_mut(self.active) {
-            t.set_zoom(t.zoom * f);
+            t.zoom_by(f, anchor, now);
         }
     }
 
     fn handle_input(&mut self, ctx: &egui::Context) {
-        let (dropped, presses, zoom_delta, wheel) = ctx.input(|i| {
-            let wheel = if i.modifiers.command { i.smooth_scroll_delta.y } else { 0.0 };
+        // Ctrl+wheel zooms and must not also scroll the pages: take the scroll away
+        // before any scroll area sees it (Darkline: "the wheel: Cmd zooms, else it scrolls").
+        let (dropped, presses, zoom_delta, wheel) = ctx.input_mut(|i| {
+            let wheel = if i.modifiers.command { std::mem::take(&mut i.smooth_scroll_delta).y } else { 0.0 };
             let presses: Vec<_> = i
                 .events
                 .iter()
@@ -196,10 +199,11 @@ impl App {
                 }
             }
         }
+        let pointer = ctx.pointer_hover_pos();
         if zoom_delta != 1.0 {
-            self.zoom_by(zoom_delta);
+            self.zoom_by(ctx, zoom_delta, pointer);
         } else if wheel != 0.0 {
-            self.zoom_by(ZOOM_STEP.powf(wheel.signum()));
+            self.zoom_by(ctx, ZOOM_STEP.powf(wheel.signum()), pointer);
         }
     }
 
@@ -301,12 +305,13 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.per_row_button(ui);
                 let tab = &mut self.tabs[self.active];
+                let now = ui.input(|i| i.time);
                 if icon_button(ui, Icon::Plus, "Zoom in", false).clicked() {
-                    tab.set_zoom(tab.zoom * ZOOM_STEP);
+                    tab.zoom_by(ZOOM_STEP, None, now);
                 }
                 ui.label(format!("{:>3}%", (tab.zoom * 100.0).round() as i32));
                 if icon_button(ui, Icon::Minus, "Zoom out", false).clicked() {
-                    tab.set_zoom(tab.zoom / ZOOM_STEP);
+                    tab.zoom_by(1.0 / ZOOM_STEP, None, now);
                 }
             });
         });
@@ -325,6 +330,7 @@ impl App {
             ui.horizontal(|ui| {
                 if ui.selectable_label(tab.auto_columns, "Auto").clicked() {
                     tab.auto_columns = true;
+                    tab.arrange.per_row = 1;
                     tab.fit = Fit::Width;
                 }
                 for n in PER_ROW_CHOICES {
@@ -369,7 +375,9 @@ impl eframe::App for App {
                 .frame(frame(theme::CANVAS))
                 .show(ui, |ui| self.side_panel(ui));
         }
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::CANVAS)).show(ui, |ui| {
+        // Behind the pages Darkline uses layer-02 for dark pages (so their shadow shows) and bg-base otherwise.
+        let desk = if doc_view && self.prefs.dark_pages { theme::HOVER } else if doc_view { theme::CHROME } else { theme::CANVAS };
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(desk)).show(ui, |ui| {
             if self.settings.open {
                 self.settings_view(ui);
             } else {
