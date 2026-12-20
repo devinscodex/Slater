@@ -101,7 +101,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(RichText::new(c.title()).color(theme::TEXT));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !self.keys.is_default(c) && ui.small_button("Reset").on_hover_text("Reset to default").clicked() {
+                if !self.keys.is_default(c) && crate::icons::icon_button_sized(ui, crate::icons::Icon::Reset, "Reset to default", false, 24.0).clicked() {
                     self.keys.reset(c);
                     self.settings.notice = None;
                     store::save_keys(&self.keys);
@@ -112,7 +112,7 @@ impl App {
                 } else {
                     self.keys.chord(c).map_or("None".to_string(), |ch| ch.to_string())
                 };
-                let b = ui.add(egui::Button::new(RichText::new(label).color(if recording { theme::ACCENT } else { theme::SECONDARY })).min_size(egui::vec2(150.0, 24.0)));
+                let b = ui.add(egui::Button::new(RichText::new(label).color(if recording { theme::accent() } else { theme::SECONDARY })).min_size(egui::vec2(150.0, 24.0)));
                 if b.on_hover_text("Click, then type the new shortcut").clicked() {
                     self.settings.recording = Some(c);
                     self.settings.notice = None;

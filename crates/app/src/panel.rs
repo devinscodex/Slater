@@ -94,7 +94,7 @@ impl App {
                     ui.painter().image(tex.id(), thumb, crate::app::uv(), Color32::WHITE);
                 }
                 if sel {
-                    ui.painter().rect_stroke(thumb, 2.0, Stroke::new(2.0, theme::ACCENT), egui::StrokeKind::Outside);
+                    ui.painter().rect_stroke(thumb, 2.0, Stroke::new(2.0, theme::accent()), egui::StrokeKind::Outside);
                 }
                 let color = if cur { theme::TEXT } else { theme::MUTED };
                 ui.painter().text(Pos2::new(rect.center().x, thumb.bottom() + 4.0), Align2::CENTER_TOP, page + 1, FontId::proportional(12.0), color);

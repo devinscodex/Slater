@@ -58,8 +58,9 @@ pub fn uv() -> Rect {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>) -> Self {
-        theme::apply(&cc.egui_ctx);
         let prefs = store::load_prefs();
+        theme::choose(&prefs.theme);
+        theme::apply(&cc.egui_ctx);
         log::set_debug(prefs.debug_log);
         let mut app = App {
             tabs: Vec::new(),
@@ -300,23 +301,25 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.per_row_button(ui);
                 let tab = &mut self.tabs[self.active];
-                let free = !tab.is_grid();
-                ui.add_enabled_ui(free, |ui| {
-                    if icon_button(ui, Icon::Plus, "Zoom in", false).clicked() {
-                        tab.set_zoom(tab.zoom * ZOOM_STEP);
-                    }
-                    ui.label(format!("{:>3}%", (tab.zoom * 100.0).round() as i32));
-                    if icon_button(ui, Icon::Minus, "Zoom out", false).clicked() {
-                        tab.set_zoom(tab.zoom / ZOOM_STEP);
-                    }
-                });
+                if icon_button(ui, Icon::Plus, "Zoom in", false).clicked() {
+                    tab.set_zoom(tab.zoom * ZOOM_STEP);
+                }
+                ui.label(format!("{:>3}%", (tab.zoom * 100.0).round() as i32));
+                if icon_button(ui, Icon::Minus, "Zoom out", false).clicked() {
+                    tab.set_zoom(tab.zoom / ZOOM_STEP);
+                }
             });
         });
     }
 
     fn per_row_button(&mut self, ui: &mut egui::Ui) {
-        let btn = icon_button(ui, Icon::Grid, "Pages per row", false);
         let tab = &mut self.tabs[self.active];
+        let icon = match tab.arrange.per_row {
+            1 => Icon::PageOne,
+            2 => Icon::PageTwo,
+            _ => Icon::PageGrid,
+        };
+        let btn = icon_button(ui, icon, "Page layout", false);
         egui::Popup::menu(&btn).show(|ui| {
             ui.label(RichText::new("Pages per row").color(theme::MUTED));
             ui.horizontal(|ui| {

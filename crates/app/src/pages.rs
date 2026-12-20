@@ -100,6 +100,9 @@ impl App {
                 if r.max.y + below < outer.min.y + view.min.y - 200.0 || r.min.y > outer.min.y + view.max.y + 200.0 {
                     continue; // far off screen
                 }
+                // Darkline's page shadow: a soft drop below the page.
+                let shadow = egui::epaint::Shadow { offset: [0, 3], blur: 14, spread: 0, color: Color32::from_black_alpha(107) };
+                ui.painter().add(shadow.as_shape(r, 0.0));
                 ui.painter().rect_filled(r, 0.0, paper);
                 if let Some(tex) = self.image(&ctx, t, i, z * ppp, &mut budget) {
                     ui.painter().image(tex.id(), r, uv(), Color32::WHITE);
@@ -114,7 +117,7 @@ impl App {
                         if on { theme::TEXT } else { theme::MUTED },
                     );
                     if on {
-                        ui.painter().rect_stroke(r.expand(3.0), 4.0, Stroke::new(2.0, theme::ACCENT), egui::StrokeKind::Outside);
+                        ui.painter().rect_stroke(r.expand(3.0), 4.0, Stroke::new(2.0, theme::accent()), egui::StrokeKind::Outside);
                     }
                     let click = ui.interact(r, ui.scope_id().with(("page", i)), Sense::click());
                     if click.clicked() {

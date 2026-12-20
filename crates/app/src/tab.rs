@@ -2,9 +2,10 @@
 //! is current or selected, scroll requests, and the outline's folding and pin.
 //! The window holds a list of these.
 //!
-//! Invariant: in a grid (4 or more pages per row) the zoom is not the reader's
-//! to set. It is always the one at which the columns fill the window, as in
-//! Darkline, so the pages shrink to fit whatever count was chosen.
+//! Zoom is always the reader's. On Auto the number of pages per row follows the
+//! zoom (zoom out and more pages fit a row, zoom in and fewer); with a number
+//! chosen the columns stay and the pages just grow or shrink. Choosing a number
+//! fits that many columns to the window once.
 
 use std::path::PathBuf;
 
@@ -118,9 +119,7 @@ impl Tab {
     }
 
     pub fn set_zoom(&mut self, z: f32) {
-        if !self.is_grid() {
-            self.zoom = z.clamp(MIN_ZOOM, MAX_ZOOM);
-        }
+        self.zoom = z.clamp(MIN_ZOOM, MAX_ZOOM);
     }
 
     /// Choose a fixed pages-per-row count; the pages shrink to fit the window.
@@ -175,15 +174,16 @@ impl Tab {
     pub fn update_layout(&mut self, avail: f32) {
         let inner = (avail - 2.0 * PAD).max(1.0);
         if self.auto_columns {
+            let before = self.arrange.per_row;
             self.arrange.per_row = layout::auto_per_row(self.doc.page_sizes(), inner, self.zoom);
-        }
-        self.relayout();
-        // The width does not depend on the room for numbers, so the zoom comes first.
-        if self.is_grid() && self.layout.width > 0.0 {
-            self.zoom = (inner / self.layout.width).clamp(MIN_ZOOM, MAX_ZOOM);
+            if before != self.arrange.per_row && self.scroll.is_none() {
+                // Rows re-flow; keep the page you were on in view.
+                self.scroll = Some(Scroll::Page(self.current_page));
+            }
         }
         self.arrange.label = if self.is_grid() { LABEL_PX / self.zoom } else { 0.0 };
         self.relayout();
+        // A chosen count is fitted once: the width of the columns does not depend on the room for numbers.
         match std::mem::replace(&mut self.fit, Fit::None) {
             Fit::None => {}
             Fit::Width => {

@@ -4,12 +4,13 @@
 //!
 //! Every change is saved at once (`store`), so there is no Apply button.
 
-use eframe::egui::{self, Align, Layout, Pos2, RichText, Sense, Vec2};
+use eframe::egui::{self, Align, Layout, Pos2, Rect, RichText, Sense, Vec2};
 use slater_core::keys::{Chord, Command};
 use slater_core::layout::PER_ROW_CHOICES;
 use slater_core::prefs::Panel;
 
 use crate::app::App;
+use crate::icons::{self, Icon};
 use crate::{log, store, theme};
 
 const RAIL_W: f32 = 220.0;
@@ -25,13 +26,16 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [(Page, &'static str); 5] = [
-        (Page::General, "General"),
-        (Page::Appearance, "Appearance"),
-        (Page::Shortcuts, "Keyboard shortcuts"),
-        (Page::Troubleshooting, "Troubleshooting"),
-        (Page::About, "About"),
+    /// Rail order: name and icon. A gap in the rail follows `GROUP_ENDS`.
+    const ALL: [(Page, &'static str, Icon); 5] = [
+        (Page::General, "General", Icon::Sliders),
+        (Page::Appearance, "Appearance", Icon::Appearance),
+        (Page::Shortcuts, "Keyboard shortcuts", Icon::Keyboard),
+        (Page::Troubleshooting, "Troubleshooting", Icon::Help),
+        (Page::About, "About", Icon::Info),
     ];
+    /// Pages after which the rail leaves a gap, as Darkline groups them.
+    const GROUP_ENDS: [Page; 3] = [Page::Shortcuts, Page::Troubleshooting, Page::About];
 }
 
 /// A refused chord, what to tell the reader, and the swap on offer.
@@ -89,10 +93,10 @@ fn switch(ui: &mut egui::Ui, on: &mut bool) -> bool {
     if flipped {
         *on = !*on;
     }
-    let fill = if *on { theme::ACCENT } else { theme::HOVER };
+    let fill = if *on { theme::primary() } else { theme::HOVER };
     ui.painter().rect_filled(rect, 10.0, fill);
     let x = if *on { rect.right() - 10.0 } else { rect.left() + 10.0 };
-    ui.painter().circle_filled(Pos2::new(x, rect.center().y), 7.0, if *on { theme::CANVAS } else { theme::TEXT });
+    ui.painter().circle_filled(Pos2::new(x, rect.center().y), 7.0, theme::TEXT);
     flipped
 }
 
@@ -114,12 +118,18 @@ impl App {
             ui.allocate_ui_with_layout(Vec2::new(RAIL_W, ui.available_height()), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(RAIL_W);
                 ui.add_space(16.0);
-                ui.horizontal(|ui| {
-                    ui.add_space(12.0);
-                    ui.label(RichText::new("Settings").size(18.0).color(theme::TEXT));
-                });
-                ui.add_space(10.0);
-                for (page, name) in Page::ALL {
+                // "Back" first, as Darkline's rail has it.
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(RAIL_W - 24.0, 32.0), Sense::click());
+                if resp.hovered() {
+                    ui.painter().rect_filled(r, 6.0, theme::CHROME);
+                }
+                icons::paint(ui, Icon::ArrowLeft, Rect::from_center_size(r.left_center() + Vec2::new(18.0, 0.0), Vec2::splat(16.0)), theme::MUTED, false);
+                ui.painter().text(r.left_center() + Vec2::new(34.0, 0.0), egui::Align2::LEFT_CENTER, "Back", egui::FontId::proportional(13.0), theme::SECONDARY);
+                if resp.clicked() {
+                    self.settings.open = false;
+                }
+                ui.add_space(8.0);
+                for (page, name, icon) in Page::ALL {
                     let on = self.settings.page == page;
                     let (r, resp) = ui.allocate_exact_size(Vec2::new(RAIL_W - 24.0, 32.0), Sense::click());
                     if on {
@@ -128,19 +138,16 @@ impl App {
                         ui.painter().rect_filled(r, 6.0, theme::CHROME);
                     }
                     let color = if on { theme::TEXT } else { theme::SECONDARY };
-                    ui.painter().text(r.left_center() + Vec2::new(10.0, 0.0), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), color);
+                    icons::paint(ui, icon, Rect::from_center_size(r.left_center() + Vec2::new(18.0, 0.0), Vec2::splat(16.0)), if on { theme::TEXT } else { theme::MUTED }, false);
+                    ui.painter().text(r.left_center() + Vec2::new(34.0, 0.0), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), color);
                     if resp.clicked() {
                         self.settings.page = page;
                         self.settings.recording = None;
                     }
-                }
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.add_space(6.0);
-                    if ui.add(egui::Button::new(RichText::new("Back to document").color(theme::SECONDARY)).frame(false)).clicked() {
-                        self.settings.open = false;
+                    if Page::GROUP_ENDS.contains(&page) {
+                        ui.add_space(10.0);
                     }
-                });
+                }
             });
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 // The surrounding row is horizontal; the page itself stacks downward.
@@ -148,7 +155,7 @@ impl App {
                     ui.set_width(PAGE_W.min(ui.available_width()));
                     ui.add_space(16.0);
                     let title = Page::ALL.iter().find(|p| p.0 == self.settings.page).map_or("", |p| p.1);
-                    ui.label(RichText::new(title).size(18.0).color(theme::TEXT));
+                    ui.label(RichText::new(title).size(20.0).strong().color(theme::TEXT));
                     ui.add_space(10.0);
                     match self.settings.page {
                         Page::General => self.general_page(ui),
@@ -196,11 +203,35 @@ impl App {
 
     fn appearance_page(&mut self, ui: &mut egui::Ui) {
         let mut flipped = false;
+        let mut picked = None;
         card(ui, |ui| {
-            setting(ui, "Use dark pages", Some("Draw white pages dark. Colour pictures turn to greys."), |ui| {
+            ui.label(RichText::new("Theme colour").color(theme::TEXT));
+            ui.label(RichText::new("Switches and checkboxes, and the focus, the selection and the current page, in this colour.").size(12.0).color(theme::MUTED));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                for (id, name, _, accent) in theme::PALETTE.iter() {
+                    let (r, resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
+                    let c = egui::Color32::from_rgb(accent[0], accent[1], accent[2]);
+                    ui.painter().circle_filled(r.center(), 8.0, c);
+                    if self.prefs.theme == *id {
+                        ui.painter().circle_stroke(r.center(), 10.5, egui::Stroke::new(1.5, theme::TEXT));
+                    }
+                    if resp.on_hover_text(*name).clicked() {
+                        picked = Some(id.to_string());
+                    }
+                }
+            });
+            row_sep(ui);
+            setting(ui, "Dark pages by default", Some("Use light text on dark paper without changing the file."), |ui| {
                 flipped = switch(ui, &mut self.prefs.dark_pages);
             });
         });
+        if let Some(id) = picked {
+            self.prefs.theme = id;
+            theme::choose(&self.prefs.theme);
+            theme::apply(ui.ctx());
+            store::save_prefs(&self.prefs);
+        }
         if flipped {
             self.cache.clear();
             store::save_prefs(&self.prefs);
