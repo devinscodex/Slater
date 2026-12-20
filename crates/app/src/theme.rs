@@ -47,6 +47,19 @@ pub fn apply(ctx: &egui::Context) {
         w.bg_stroke = Stroke::NONE;
         w.corner_radius = CornerRadius::same(4);
     }
+    // Scroll bars as in Darkline: a thin overlay pill with no track, 6 px wide,
+    // swelling to 10 px under the pointer, invisible until the view is scrolled.
+    ctx.all_styles_mut(|st| {
+        let sc = &mut st.spacing.scroll;
+        *sc = egui::style::ScrollStyle::floating();
+        sc.floating_width = 6.0;
+        sc.bar_width = 10.0;
+        sc.bar_inner_margin = 2.0;
+        sc.bar_outer_margin = 2.0;
+        sc.handle_min_length = 32.0;
+        sc.active_handle_opacity = 0.8;
+        sc.interact_handle_opacity = 1.0;
+    });
     v.menu_corner_radius = CornerRadius::same(8);
     ctx.set_visuals(v);
 }
