@@ -10,19 +10,24 @@ pub enum Icon {
     Grid,
     Plus,
     Minus,
+    Close,
 }
 
 const SIZE: f32 = 30.0;
 
 /// A flat square icon button; highlights on hover, and `selected` shows it pressed.
 pub fn icon_button(ui: &mut Ui, icon: Icon, tip: &str, selected: bool) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(SIZE), Sense::click());
+    icon_button_sized(ui, icon, tip, selected, SIZE)
+}
+
+pub fn icon_button_sized(ui: &mut Ui, icon: Icon, tip: &str, selected: bool, size: f32) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
     if ui.is_rect_visible(rect) {
         let v = ui.style().interact_selectable(&resp, selected);
         if resp.hovered() || selected {
             ui.painter().rect_filled(rect, 4.0, v.weak_bg_fill);
         }
-        draw(ui, icon, rect.shrink(8.0), Stroke::new(1.5, v.fg_stroke.color));
+        draw(ui, icon, rect.shrink(size * 0.27), Stroke::new(1.5, v.fg_stroke.color));
     }
     resp.on_hover_text(tip)
 }
@@ -51,6 +56,10 @@ fn draw(ui: &Ui, icon: Icon, r: Rect, s: Stroke) {
         Icon::Plus => {
             p.line_segment([Pos2::new(r.left(), c.y), Pos2::new(r.right(), c.y)], s);
             p.line_segment([Pos2::new(c.x, r.top()), Pos2::new(c.x, r.bottom())], s);
+        }
+        Icon::Close => {
+            p.line_segment([r.left_top(), r.right_bottom()], s);
+            p.line_segment([r.right_top(), r.left_bottom()], s);
         }
         Icon::Minus => {
             p.line_segment([Pos2::new(r.left(), c.y), Pos2::new(r.right(), c.y)], s);

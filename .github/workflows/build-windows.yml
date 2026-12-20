@@ -22,6 +22,7 @@ jobs:
             ~/.cargo/git
             target
           key: win-${{ hashFiles('Cargo.lock') }}
+          restore-keys: win-
       - name: Size and dependency rules
         shell: bash
         run: sh tools/check.sh

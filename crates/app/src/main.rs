@@ -4,8 +4,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod cache;
 mod icons;
 mod log;
+mod recent;
+mod tab;
 mod theme;
 
 use std::path::PathBuf;

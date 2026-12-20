@@ -7,6 +7,8 @@ use eframe::egui::{self, Color32, CornerRadius, Stroke, Visuals};
 
 /// Behind the pages, the title row and the side panel.
 pub const CANVAS: Color32 = Color32::from_rgb(0x08, 0x08, 0x08);
+/// The active tab.
+pub const TAB: Color32 = Color32::from_rgb(0x21, 0x21, 0x21);
 /// The toolbar.
 pub const CHROME: Color32 = Color32::from_rgb(0x16, 0x16, 0x16);
 /// Menus and popups.
