@@ -1,9 +1,19 @@
 # Slater
 
-A fast, sleek PDF editor written in Rust. Slater is the Rust port of
-[Slate](https://github.com/devinscodex/Slate) (Python and Tkinter), built to be
-small, flat and quiet: few tools, a dark default, and every feature available
-from the command line as well as the window.
+*Slate liberates a trapped ecosystem (rust btw).*
+
+A small, capable PDF editor, rewritten in Rust.
+View, annotate, merge/split, redact, fill forms, edit text, and open 3D
+engineering drawings, from a flat dark window or from the command line.
+
+Built from proven libraries (MuPDF), not reinvented.
+Made to replace Adobe Pro and other licensed tools for daily use.
+
+The document reader and editor we always wanted, now with fewer runtimes.
+
+Slater is the Rust port of [Slate](https://github.com/devinscodex/Slate)
+(Python and Tkinter): small, flat and quiet, with a dark default, few tools, and
+every feature available from the command line as well as the window.
 
 Status: early. Today it opens a PDF, reports its page count and renders a page
 to PNG, on Linux. The Windows build is being brought up. Everything under
