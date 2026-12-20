@@ -1,0 +1,8 @@
+[package]
+name = "slater-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+lopdf = "0.48.0"
+mupdf = "0.8.0"

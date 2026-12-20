@@ -1,0 +1,30 @@
+# Slater scope (decided 2026-12-19)
+
+Slater is the Rust port of Slate (Python/Tk). Python Slate keeps shipping until
+Slater passes the redaction gate. Darkline (MIT/Apache-2.0) is a design and
+code reference; we do not fork it.
+
+## In
+- Viewer: tabs, continuous scroll, zoom, search, outline/bookmarks, Pages|Outline panel.
+- Pages per row: Auto, 1, 2, 4, 8, 16. Cover page alone and right to left (later, not Phase 0/1).
+- Themes: Flexoki Dark (default) and Gruvbox Light only.
+- Redaction with a verification gate (second reader, fail closed). Phase 0.
+- Text editing of existing PDF text (last phase, but in scope).
+- Forms fill, print, single-instance handoff.
+- Highlight and note annotations.
+- Page operations (reorder, rotate, delete, extract, merge, split), bookmark generation.
+- ISO 32000 3D (U3D and PRC), via Darkline's `pdf3d` crate (MIT/Apache) for engineering drawings.
+- CLI first: every feature is a `slater` command with JSON output before it has a button,
+  so Levi and Fathom can drive it.
+- Windows installer (Inno Setup) built by GitHub Actions; PDF and EPUB "Open with".
+
+## Out
+- Draw and stamp annotations.
+- Forking or vendoring Darkline's UI toolkit (Rune), renderer (vello/hayro), MCP, OCR, i18n, mobile.
+
+## Rules
+- Behaviour lives in `slater-core` (no UI); `app` only paints and takes input.
+- `unsafe` only in one module.
+- Windows CI is the only build that counts; WSL is for `cargo test` and the CLI.
+- Redaction ports Slate's tests first; second reader is an independent engine (Poppler CLI,
+  plus a raw stream sweep), decided when the gate is written.
