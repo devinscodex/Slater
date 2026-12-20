@@ -18,6 +18,12 @@ code reference; we do not fork it.
   so Levi and Fathom can drive it.
 - Windows installer (Inno Setup) built by GitHub Actions; PDF and EPUB "Open with".
 
+- Ebooks (EPUB, MOBI, FB2, XPS, CBZ) and plain images: read-only, through MuPDF.
+- OCR in v1, through one engine: PaddleOCR (PP-OCR) models on `rten`, pure Rust, same on
+  Windows and Linux. Models ship as files beside the exe (`models/`), not inside it.
+  `slater ocr FILE` prints words with boxes and confidence as JSON, for Levi and Fathom.
+  No Windows.Media.Ocr backend: one engine keeps results identical everywhere.
+
 ## Out
 - Draw and stamp annotations.
 - Forking or vendoring Darkline's UI toolkit (Rune), renderer (vello/hayro), MCP, OCR, i18n, mobile.
