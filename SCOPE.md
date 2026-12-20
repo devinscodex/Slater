@@ -26,7 +26,7 @@ code reference; we do not fork it.
 
 ## Out
 - Draw and stamp annotations.
-- Forking or vendoring Darkline's UI toolkit (Rune), renderer (vello/hayro), MCP, OCR, i18n, mobile.
+- Forking or vendoring Darkline's UI toolkit (Rune), renderer (vello/hayro), MCP, i18n, mobile. (Darkline's reader-ocr is a reference for the OCR backend.)
 
 ## Rules
 - Behaviour lives in `slater-core` (no UI); `app` only paints and takes input.
