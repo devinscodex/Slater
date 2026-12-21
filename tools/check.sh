@@ -20,4 +20,8 @@ deps=$(cat crates/*/Cargo.toml | awk '/^\[dependencies\]/{d=1;next} /^\[/{d=0} d
 
 grep -n 'git *=' crates/*/Cargo.toml Cargo.toml && { echo "git dependencies are not allowed"; fail=1; }
 
+# Layers: core knows nothing of the app or the CLI.
+grep -n 'slater-app\|slater =\|slater-cli' crates/core/Cargo.toml && { echo "core must not depend on app or cli"; fail=1; }
+grep -rn 'slater_app\|eframe\|egui' crates/core/src crates/cli/src && { echo "core and cli must not use the app or egui"; fail=1; }
+
 exit $fail

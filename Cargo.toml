@@ -6,3 +6,30 @@ resolver = "3"
 # Smaller, faster debug builds: file and line in backtraces, no full debug info.
 [profile.dev]
 debug = "line-tables-only"
+
+# The OCR network runs in debug builds too; unoptimised it is unusably slow.
+[profile.dev.package.rten]
+opt-level = 3
+[profile.dev.package.rten-base]
+opt-level = 3
+[profile.dev.package.rten-gemm]
+opt-level = 3
+[profile.dev.package.rten-onnx]
+opt-level = 3
+[profile.dev.package.rten-parallel]
+opt-level = 3
+[profile.dev.package.rten-shape-inference]
+opt-level = 3
+[profile.dev.package.rten-simd]
+opt-level = 3
+[profile.dev.package.rten-tensor]
+opt-level = 3
+[profile.dev.package.rten-vecmath]
+opt-level = 3
+
+# Release: thin LTO over 16 codegen units (cross-crate inlining without one-core
+# linking), debug info stripped. Measured against the default profile in ROADMAP.md.
+[profile.release]
+lto = "thin"
+codegen-units = 16
+strip = "debuginfo"
