@@ -60,3 +60,14 @@ translations (cut in SCOPE.md).
 
 ## Build profile (measured 2026-12-21, Linux, 24 cores)
 Thin LTO, 16 codegen units and debuginfo stripping, taken from Tern's workspace, against the default release profile: clean build 44 s to 59 s; slater-app 22.3 MB to 21.3 MB; slater CLI 25.4 MB to 25.5 MB; OCR of one scan unchanged within noise (5.0 s vs 5.0 s; the odd 2.3 s runs appear with both builds). Kept for the smaller app exe; it is not a speed-up. `rten` is built at opt-level 3 in dev builds, because the unoptimised network is unusably slow.
+
+## Open items (pinned 2026-12-21)
+1. CI build time: the first thin-LTO run took about 30 min against about 5 before. Test the profile on its own; revert if it is the cause.
+2. `crates/core/src/ocr_windows.rs` is unreferenced and still in the repo. Needs `fossil rm` by Devin (the agent's deny rules block it).
+3. Pages-panel organise mode: buttons for merge, split, extract, reorder, rotate, delete and insert blank on `core::assemble`, with an undo pick-list applied at save.
+4. Not verified on Windows: the native save dialog, the progress strip and Cancel during a multi-page read, the model download, and OCR timing and memory on the Framework 13.
+5. Assembler gaps: layer merging has no test; copies of one page are refused; signed files are not detected; tag tree and page labels are dropped on purpose.
+6. OCR gaps: no language choice, pages with a /Rotate entry are skipped, curved or touching lines are not split.
+7. Still owed from feedback: Outline/TOC check on Windows, tab close control, whether EPUBs still pause on drop, whether dark pages should leave covers and photos in colour.
+8. Later: remaining Settings pages, CI Node 20 warning, 3D (held until a PRC sample exists), vendored patched hayro (needs a RULES.md amendment).
+9. Python Slate (separate repo, last pushed `39754a4`): Settings not modal or reduced to dark/light, Read does not fit width, notes button, right toolbar buttons too small, annotation buttons, Fit width and Columns, page-delete leak and bookmarks dropped on merge (found by the bake-off).
