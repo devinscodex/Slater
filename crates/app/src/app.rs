@@ -159,6 +159,15 @@ impl App {
             Command::ZoomIn => self.zoom_by(ctx, ZOOM_STEP, None),
             Command::ZoomOut => self.zoom_by(ctx, 1.0 / ZOOM_STEP, None),
             Command::FitWidth if n > 0 => self.tabs[self.active].fit = Fit::Width,
+            Command::NextPage if n > 0 => self.tabs[self.active].page_step(true),
+            Command::PreviousPage if n > 0 => self.tabs[self.active].page_step(false),
+            Command::FirstPage if n > 0 => self.tabs[self.active].go_to_page(0),
+            Command::LastPage if n > 0 => self.tabs[self.active].go_to_page(usize::MAX),
+            Command::Copy if n > 0 => {
+                if let Some(text) = self.tabs[self.active].selected_text() {
+                    ctx.copy_text(text);
+                }
+            }
             Command::Settings => self.settings.open = !self.settings.open,
             _ => {}
         }
@@ -191,8 +200,18 @@ impl App {
         }
         // While a shortcut is being typed in Settings, keys belong to that field.
         if self.settings.recording.is_none() {
+            // A text field in use (the page box, the filter) keeps plain keys and Ctrl+C.
+            let typing = ctx.egui_wants_keyboard_input();
             for (key, mods) in presses {
-                if let Some(c) = chord_of(key, mods).and_then(|ch| self.keys.command_for(&ch)) {
+                let chord = chord_of(key, mods);
+                let cmd = chord.as_ref().and_then(|ch| self.keys.command_for(ch));
+                if let (Some(c), Some(ch)) = (cmd, &chord) {
+                    if typing && ((!ch.ctrl && !ch.alt) || c == Command::Copy) {
+                        continue;
+                    }
+                    if self.settings.open && !matches!(c, Command::Settings | Command::Open | Command::CloseTab | Command::NextTab | Command::PreviousTab) {
+                        continue;
+                    }
                     self.run(ctx, c);
                 } else if key == egui::Key::Escape && self.settings.open {
                     self.settings.open = false;

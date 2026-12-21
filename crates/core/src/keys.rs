@@ -26,11 +26,16 @@ pub enum Command {
     ZoomIn,
     ZoomOut,
     FitWidth,
+    NextPage,
+    PreviousPage,
+    FirstPage,
+    LastPage,
+    Copy,
     Settings,
 }
 
 impl Command {
-    pub const ALL: [Command; 12] = [
+    pub const ALL: [Command; 17] = [
         Command::Open,
         Command::CloseTab,
         Command::NextTab,
@@ -42,6 +47,11 @@ impl Command {
         Command::ZoomIn,
         Command::ZoomOut,
         Command::FitWidth,
+        Command::NextPage,
+        Command::PreviousPage,
+        Command::FirstPage,
+        Command::LastPage,
+        Command::Copy,
         Command::Settings,
     ];
 
@@ -59,6 +69,11 @@ impl Command {
             Command::ZoomIn => "zoom-in",
             Command::ZoomOut => "zoom-out",
             Command::FitWidth => "fit-width",
+            Command::NextPage => "next-page",
+            Command::PreviousPage => "previous-page",
+            Command::FirstPage => "first-page",
+            Command::LastPage => "last-page",
+            Command::Copy => "copy",
             Command::Settings => "settings",
         }
     }
@@ -77,6 +92,11 @@ impl Command {
             Command::ZoomIn => "Zoom in",
             Command::ZoomOut => "Zoom out",
             Command::FitWidth => "Fit width",
+            Command::NextPage => "Next page",
+            Command::PreviousPage => "Previous page",
+            Command::FirstPage => "First page",
+            Command::LastPage => "Last page",
+            Command::Copy => "Copy selected text",
             Command::Settings => "Open settings",
         }
     }
@@ -95,6 +115,11 @@ impl Command {
             Command::ZoomIn => "Ctrl+=",
             Command::ZoomOut => "Ctrl+-",
             Command::FitWidth => "Ctrl+0",
+            Command::NextPage => "PageDown",
+            Command::PreviousPage => "PageUp",
+            Command::FirstPage => "Home",
+            Command::LastPage => "End",
+            Command::Copy => "Ctrl+C",
             Command::Settings => "Ctrl+,",
         })
     }
@@ -148,7 +173,8 @@ impl Chord {
     /// a text field; anything else typed alone is too easy to hit by accident.
     pub fn needs_modifier(&self) -> bool {
         let k = self.key.as_str();
-        !(k.len() > 1 && k.starts_with('F') && k[1..].chars().all(|c| c.is_ascii_digit()))
+        let function = k.len() > 1 && k.starts_with('F') && k[1..].chars().all(|c| c.is_ascii_digit());
+        !(function || matches!(k, "PageUp" | "PageDown" | "Home" | "End"))
     }
 }
 
@@ -389,6 +415,8 @@ mod tests {
         assert_eq!(m.set(Command::Open, c("Escape")), Err(Refused::Reserved));
         assert_eq!(m.set(Command::Open, c("Tab")), Err(Refused::Reserved));
         assert_eq!(m.set(Command::Open, c("F5")), Ok(()));
+        // Page keys work bare, as in every reader; but a held-back one is still unique.
+        assert_eq!(m.set(Command::Open, c("PageDown")), Err(Refused::Taken(Command::NextPage)));
     }
 
     #[test]

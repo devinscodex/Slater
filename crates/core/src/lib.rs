@@ -9,6 +9,7 @@ pub mod layout;
 pub mod outline_view;
 pub mod prefs;
 pub mod redact;
+pub mod text;
 pub use mupdf::Rect;
 mod redact_glyphs;
 mod redact_verify;

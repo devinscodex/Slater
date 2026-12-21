@@ -18,6 +18,8 @@ const BOOK_EM: f32 = 11.0;
 pub struct Doc {
     inner: Document,
     sizes: Vec<(f32, f32)>,
+    /// Top left of each page box, so text points line up with the rendered image.
+    origins: Vec<(f32, f32)>,
 }
 
 /// One line of the table of contents: nesting depth (0 = top), title, the
@@ -45,11 +47,13 @@ impl Doc {
             inner.layout(BOOK_PAGE.0, BOOK_PAGE.1, BOOK_EM)?;
         }
         let mut sizes = Vec::new();
+        let mut origins = Vec::new();
         for i in 0..inner.page_count()? {
             let b = inner.load_page(i)?.bounds()?;
             sizes.push((b.x1 - b.x0, b.y1 - b.y0));
+            origins.push((b.x0, b.y0));
         }
-        Ok(Doc { inner, sizes })
+        Ok(Doc { inner, sizes, origins })
     }
 
     pub fn page_count(&self) -> usize {
@@ -83,6 +87,11 @@ impl Doc {
             walk(self, &items, 0, &mut out);
         }
         out
+    }
+
+    /// The characters of a page with their boxes, for selecting and copying.
+    pub fn page_text(&self, page: usize) -> crate::Result<crate::text::PageText> {
+        crate::text::build(&self.inner, page, self.origins[page])
     }
 
     /// Render page `page` (0-based) at `scale` pixels per point.

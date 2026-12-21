@@ -127,10 +127,40 @@ impl App {
                     if on {
                         ui.painter().rect_stroke(r.expand(3.0), 4.0, Stroke::new(2.0, theme::accent()), egui::StrokeKind::Outside);
                     }
-                    let click = ui.interact(r, ui.scope_id().with(("page", i)), Sense::click());
-                    if click.clicked() {
+                }
+                // Grid: click selects the page. Columns and spreads: drag selects text.
+                // Any multi-page view: double-click opens the page alone at 100%.
+                let resp = ui.interact(r, ui.scope_id().with(("page", i)), Sense::click_and_drag());
+                let multi = self.tabs[t].arrange.per_row >= 2;
+                if resp.double_clicked() && multi {
+                    self.tabs[t].open_single(i);
+                } else if grid {
+                    if resp.clicked() {
                         self.tabs[t].selected = Some(i);
                         self.tabs[t].current_page = i;
+                    }
+                } else {
+                    if resp.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+                    }
+                    let at = |tab: &mut crate::tab::Tab, ui: &egui::Ui| {
+                        let p = ui.input(|i| i.pointer.interact_pos()).unwrap_or(r.min);
+                        tab.text(i).index_at((p.x - r.min.x) / z, (p.y - r.min.y) / z)
+                    };
+                    if resp.drag_started() {
+                        let a = at(&mut self.tabs[t], ui);
+                        self.tabs[t].sel = Some(crate::tab::Sel { page: i, anchor: a, head: a });
+                    } else if resp.dragged() {
+                        let h = at(&mut self.tabs[t], ui);
+                        if let Some(s) = self.tabs[t].sel.as_mut().filter(|s| s.page == i) {
+                            s.head = h;
+                        }
+                    } else if resp.clicked() {
+                        self.tabs[t].sel = None;
+                    }
+                    for b in self.tabs[t].selection_rects(i) {
+                        let rr = Rect::from_min_max(r.min + Vec2::new(b.x0 * z, b.y0 * z), r.min + Vec2::new(b.x1 * z, b.y1 * z));
+                        ui.painter().rect_filled(rr, 0.0, theme::accent().gamma_multiply(0.35));
                     }
                 }
             }

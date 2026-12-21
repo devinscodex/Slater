@@ -13,8 +13,10 @@ use crate::app::App;
 use crate::icons::{self, Icon};
 use crate::{log, store, theme};
 
-const RAIL_W: f32 = 220.0;
-const PAGE_W: f32 = 640.0;
+/// As Darkline's: a rail and a page column, the pair centred in the window.
+const RAIL_W: f32 = 240.0;
+const GUTTER: f32 = 24.0;
+const PAGE_W: f32 = 728.0;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Page {
@@ -114,7 +116,10 @@ fn choice<T: PartialEq + Copy>(ui: &mut egui::Ui, now: T, options: &[(T, &str)])
 
 impl App {
     pub(crate) fn settings_view(&mut self, ui: &mut egui::Ui) {
+        let avail = ui.available_width();
+        let total = (RAIL_W + GUTTER + PAGE_W).min(avail);
         ui.horizontal_top(|ui| {
+            ui.add_space(((avail - total) / 2.0).max(0.0));
             ui.allocate_ui_with_layout(Vec2::new(RAIL_W, ui.available_height()), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(RAIL_W);
                 ui.add_space(16.0);
@@ -149,10 +154,11 @@ impl App {
                     }
                 }
             });
+            ui.add_space(GUTTER);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 // The surrounding row is horizontal; the page itself stacks downward.
                 ui.vertical(|ui| {
-                    ui.set_width(PAGE_W.min(ui.available_width()));
+                    ui.set_width((total - RAIL_W - GUTTER).clamp(200.0, PAGE_W).min(ui.available_width()));
                     ui.add_space(16.0);
                     let title = Page::ALL.iter().find(|p| p.0 == self.settings.page).map_or("", |p| p.1);
                     ui.label(RichText::new(title).size(20.0).strong().color(theme::TEXT));

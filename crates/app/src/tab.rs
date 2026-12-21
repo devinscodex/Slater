@@ -7,12 +7,15 @@
 //! chosen the columns stay and the pages just grow or shrink. Choosing a number
 //! fits that many columns to the window once.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use eframe::egui::Pos2;
 use slater_core::doc::{Doc, OutlineItem};
 use slater_core::layout::{self, Arrange, Layout};
 use slater_core::outline_view;
+use slater_core::text::PageText;
+use slater_core::Rect;
 
 /// Room around the pages inside the scroll area, in points.
 pub const PAD: f32 = 24.0;
@@ -49,6 +52,14 @@ pub enum Scroll {
     At(f32, f32),
 }
 
+/// A text selection inside one page: insertion points where the drag began and where it is.
+#[derive(Clone, Copy)]
+pub struct Sel {
+    pub page: usize,
+    pub anchor: usize,
+    pub head: usize,
+}
+
 pub struct Tab {
     pub id: u64,
     pub doc: Doc,
@@ -75,6 +86,9 @@ pub struct Tab {
     /// highlighted row until the view moves to another page.
     pub pin: Option<(usize, usize)>,
     pub page_box: String,
+    /// Characters of the pages looked at, read on first use.
+    texts: HashMap<usize, PageText>,
+    pub sel: Option<Sel>,
     /// The page the side panel last scrolled to, so it follows the view but not a click in itself.
     pub panel_seen: usize,
     /// Scroll offset, size and screen position of the page area in pixels, as of the last frame.
@@ -114,6 +128,8 @@ impl Tab {
             filter: String::new(),
             pin: None,
             page_box: "1".into(),
+            texts: HashMap::new(),
+            sel: None,
             panel_seen: usize::MAX,
             scroll_y: 0.0,
             scroll_x: 0.0,
@@ -146,6 +162,53 @@ impl Tab {
             _ => Fit::Columns,
         };
         self.scroll = Some(Scroll::Page(self.current_page));
+    }
+
+    /// The characters of `page`, read from the file the first time they are needed.
+    pub fn text(&mut self, page: usize) -> &PageText {
+        let doc = &self.doc;
+        self.texts.entry(page).or_insert_with(|| doc.page_text(page).unwrap_or_default())
+    }
+
+    /// Boxes (page points) to highlight on `page` for the current selection.
+    pub fn selection_rects(&mut self, page: usize) -> Vec<Rect> {
+        match self.sel.filter(|s| s.page == page) {
+            Some(s) => self.text(page).rects(PageText::range(s.anchor, s.head)),
+            None => Vec::new(),
+        }
+    }
+
+    /// The selected text, if any.
+    pub fn selected_text(&mut self) -> Option<String> {
+        let s = self.sel.filter(|s| s.anchor != s.head)?;
+        Some(self.text(s.page).text(PageText::range(s.anchor, s.head)))
+    }
+
+    /// Double-click on a page of a multi-page view: that page alone at 100%.
+    pub fn open_single(&mut self, page: usize) {
+        self.arrange.per_row = 1;
+        self.fit = Fit::None;
+        self.zoom = 1.0;
+        self.selected = None;
+        self.sel = None;
+        self.current_page = page;
+        self.scroll = Some(Scroll::Page(page));
+    }
+
+    /// Page Down / Page Up. A page that fits the window moves to the next row of
+    /// pages; a taller one (or a grid) scrolls by nine tenths of the window.
+    pub fn page_step(&mut self, forward: bool) {
+        let n = self.arrange.per_row.max(1);
+        let cur = self.current_page;
+        let row_h = self.layout.pages.get(cur).map_or(0.0, |p| p.h) * self.zoom;
+        if !self.is_grid() && row_h <= self.view_h {
+            let to = if forward { cur + n } else { cur.saturating_sub(n) };
+            self.go_to_page(to);
+        } else {
+            let d = self.view_h * 0.9;
+            let y = if forward { self.scroll_y + d } else { (self.scroll_y - d).max(0.0) };
+            self.scroll = Some(Scroll::At(self.scroll_x, y));
+        }
     }
 
     /// Go to a page: a plain scroll in a column, select and reveal in a grid.

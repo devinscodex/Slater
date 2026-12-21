@@ -15,6 +15,8 @@ const USAGE: &str = "usage:
   slater --version
   slater info FILE
   slater render FILE PAGE OUT.png
+  slater text FILE PAGE
+  slater outline FILE
   slater redact SRC OUT PAGE:X0,Y0,X1,Y1... [--include-foreign]
 (pages are 0-based; rectangles are page points, origin top left)";
 
@@ -29,6 +31,8 @@ fn main() {
         }
         ["info", path] => slater_core::info(path).map(|i| println!("{}", json!({ "pages": i.pages }))),
         ["render", path, page, out] => render(path, page, out),
+        ["text", path, page] => text(path, page),
+        ["outline", path] => outline(path),
         ["redact", src, out, rest @ ..] if !rest.is_empty() => redact(src, out, rest),
         _ => {
             eprintln!("{USAGE}");
@@ -43,6 +47,26 @@ fn main() {
 
 fn render(path: &str, page: &str, out: &str) -> slater_core::Result<()> {
     std::fs::write(out, slater_core::render_png(path, page.parse()?, 1.0)?)?;
+    Ok(())
+}
+
+fn text(path: &str, page: &str) -> slater_core::Result<()> {
+    let doc = slater_core::doc::Doc::open(path)?;
+    let page: usize = page.parse()?;
+    if page >= doc.page_count() {
+        return Err(format!("the file has {} pages", doc.page_count()).into());
+    }
+    println!("{}", json!({ "page": page, "text": doc.page_text(page)?.all() }));
+    Ok(())
+}
+
+fn outline(path: &str) -> slater_core::Result<()> {
+    let items: Vec<_> = slater_core::doc::Doc::open(path)?
+        .outline()
+        .iter()
+        .map(|o| json!({ "level": o.level, "title": o.title, "page": o.page, "top": o.top }))
+        .collect();
+    println!("{}", json!({ "outline": items }));
     Ok(())
 }
 
