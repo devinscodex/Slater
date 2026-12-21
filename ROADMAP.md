@@ -29,6 +29,7 @@ redaction with verification, `info`, `render`, `text`, `outline`, `redact` comma
 13. **Dark pages that keep pictures in colour** (recolour only pages that are mostly text).
 
 ## Editing (the PdfCraft model: organise, combine, split, save safely)
+In: `core::assemble` (lopdf page assembler, chosen by the bake-off) with `slater merge|extract|split|pages`; every output is rendered and compared page by page with its sources, and a failed check removes the copy. Still to do below: the Pages panel organise mode, undo, insert pages from another file, copies of a page, signed and encrypted files.
 All edits work on a copy and write atomically, as the redaction gate does. Undo is a
 history of steps per tab.
 1. **Organise pages**: reorder by drag, rotate, delete, insert blank, extract.

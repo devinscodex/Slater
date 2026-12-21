@@ -3,6 +3,10 @@
 
 use mupdf::{Colorspace, Document, Matrix};
 
+pub mod assemble;
+mod assemble_forms;
+mod assemble_refs;
+mod assemble_verify;
 pub mod doc;
 pub mod keys;
 pub mod layout;
