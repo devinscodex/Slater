@@ -12,5 +12,9 @@ kurbo = "0.13.2"
 lopdf = "0.48.0"
 mupdf = { version = "0.8.0", default-features = false, features = ["epub", "html", "xps", "cbz", "img", "svg", "brotli", "base14-fonts"] }
 
+[target.'cfg(windows)'.dependencies]
+# The version Darkline uses for the same calls.
+windows = { version = "0.62", features = ["Foundation_Collections", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT"] }
+
 [dev-dependencies]
 tempfile = "3.27.0"

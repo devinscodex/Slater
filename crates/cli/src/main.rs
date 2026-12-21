@@ -18,6 +18,7 @@ const USAGE: &str = "usage:
   slater text FILE PAGE
   slater outline FILE
   slater find FILE NEEDLE
+  slater ocr SRC OUT   (Windows only for now)
   slater redact SRC OUT PAGE:X0,Y0,X1,Y1... [--include-foreign]
 (pages are 0-based; rectangles are page points, origin top left)";
 
@@ -35,6 +36,7 @@ fn main() {
         ["text", path, page] => text(path, page),
         ["outline", path] => outline(path),
         ["find", path, needle] => find(path, needle),
+        ["ocr", src, out] => ocr(src, out),
         ["redact", src, out, rest @ ..] if !rest.is_empty() => redact(src, out, rest),
         _ => {
             eprintln!("{USAGE}");
@@ -59,6 +61,15 @@ fn text(path: &str, page: &str) -> slater_core::Result<()> {
         return Err(format!("the file has {} pages", doc.page_count()).into());
     }
     println!("{}", json!({ "page": page, "text": doc.page_text(page)?.all() }));
+    Ok(())
+}
+
+fn ocr(src: &str, out: &str) -> slater_core::Result<()> {
+    let s = slater_core::ocr::ocr_pdf(Path::new(src), Path::new(out))?;
+    println!(
+        "{}",
+        json!({ "pages_read": s.pages_read, "pages_with_text": s.pages_with_text, "pages_skipped": s.pages_skipped, "words": s.words })
+    );
     Ok(())
 }
 
