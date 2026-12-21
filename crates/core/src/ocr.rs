@@ -4,8 +4,8 @@
 //!
 //! Owns: choosing which pages need OCR, mapping recognised words from image pixels
 //! to PDF page points, and writing them as render-mode-3 (invisible) text. Does not
-//! own: the recogniser itself, which sits behind `recognize` (`ocr_windows.rs` today,
-//! the OS's own recogniser, so there are no models to ship).
+//! own: the recogniser itself. `ocr_pdf` takes it as a function from a page image to
+//! words, so any engine can be plugged in; none is chosen yet (see ROADMAP.md).
 //!
 //! Limits: the layer is Helvetica in WinAnsi, so characters outside Latin-1 are
 //! dropped from the hidden text (the page image is untouched); rotated pages are
@@ -22,6 +22,9 @@ use crate::doc::{Doc, Image};
 
 /// Pixels per point the pages are rendered at for recognition (2 = 144 dpi).
 pub const OCR_SCALE: f32 = 2.0;
+
+/// Page-dictionary key written on pages Slater has already read.
+const MARK: &[u8] = b"SlaterOcr";
 
 /// A page with fewer characters than this has no text layer worth keeping.
 const HAS_TEXT: usize = 20;
@@ -49,22 +52,14 @@ pub struct OcrStats {
     pub words: usize,
 }
 
-#[cfg(windows)]
-pub use crate::ocr_windows::recognize;
-
-/// Read the words in a page image. Only Windows has a recogniser so far.
-#[cfg(not(windows))]
-pub fn recognize(_img: &Image) -> crate::Result<Vec<Word>> {
-    Err("OCR is only available on Windows in this build".into())
-}
-
 /// OCR every page of `src` that has no text of its own, and write `out`.
-pub fn ocr_pdf(src: &Path, out: &Path) -> crate::Result<OcrStats> {
+pub fn ocr_pdf(src: &Path, out: &Path, recognize: &dyn Fn(&Image) -> crate::Result<Vec<Word>>) -> crate::Result<OcrStats> {
     let doc = Doc::open(&src.to_string_lossy())?;
+    let done = marked_pages(src)?;
     let mut pages = Vec::new();
     let mut stats = OcrStats { pages_read: 0, pages_with_text: 0, pages_skipped: 0, words: 0 };
     for page in 0..doc.page_count() {
-        if doc.page_text(page)?.chars.len() >= HAS_TEXT {
+        if done.contains(&page) || doc.page_text(page)?.chars.len() >= HAS_TEXT {
             stats.pages_with_text += 1;
             continue;
         }
@@ -75,6 +70,17 @@ pub fn ocr_pdf(src: &Path, out: &Path) -> crate::Result<OcrStats> {
     }
     stats.pages_skipped = write_layer(src, out, &pages)?;
     Ok(stats)
+}
+
+/// 0-based indices of pages that carry Slater's own OCR mark.
+fn marked_pages(src: &Path) -> crate::Result<std::collections::HashSet<usize>> {
+    let pdf = Document::load(src)?;
+    Ok(pdf
+        .get_pages()
+        .into_iter()
+        .filter(|(_, id)| pdf.get_object(*id).ok().and_then(|o| o.as_dict().ok()).is_some_and(|d| d.has(MARK)))
+        .map(|(n, _)| n as usize - 1)
+        .collect())
 }
 
 /// Add the words as invisible text over each page and save to `out`. Returns how
@@ -94,6 +100,8 @@ pub fn write_layer(src: &Path, out: &Path, pages: &[PageWords]) -> crate::Result
         }
         let Some(top_left) = media_top_left(&pdf, id) else { continue };
         add_font(&mut pdf, id, font)?;
+        // Mark the page so a second run never stacks another invisible layer on it.
+        pdf.get_object_mut(id)?.as_dict_mut()?.set(MARK, Object::Boolean(true));
         pdf.add_page_contents(id, content(pw, top_left))?;
     }
     let tmp = out.with_extension("pdf.tmp");

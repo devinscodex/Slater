@@ -74,12 +74,6 @@ cargo build --release
 
 On Linux the MuPDF build needs `libfontconfig-dev` and `unzip`.
 
-## Credits
-
-Slater draws design and code ideas from [Darkline](https://github.com/anomalyco/darkline)
-and [PdfCraft](https://github.com/storytold/pdfcraft), both MIT OR Apache-2.0. Any
-file taken from them will keep its original notice.
-
 ## Licence
 
 AGPL-3.0-or-later (MuPDF is AGPL).

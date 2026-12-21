@@ -7,8 +7,6 @@ pub mod doc;
 pub mod keys;
 pub mod layout;
 pub mod ocr;
-#[cfg(windows)]
-mod ocr_windows;
 pub mod outline_view;
 pub mod prefs;
 pub mod redact;

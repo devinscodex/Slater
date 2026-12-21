@@ -77,3 +77,19 @@ fn characters_the_font_cannot_show_are_dropped_not_garbled() {
     let text = Doc::open(out.to_str().unwrap()).unwrap().page_text(0).unwrap().all();
     assert!(text.contains("caf\u{e9}()"), "{text:?}");
 }
+
+#[test]
+fn ocr_pdf_runs_a_given_recogniser_on_pages_without_text_only() {
+    use slater_core::ocr::ocr_pdf;
+    let dir = tempfile::tempdir().unwrap();
+    let (src, out) = (dir.path().join("scan.pdf"), dir.path().join("ocr.pdf"));
+    blank(&src, 0);
+    let fake = |_: &slater_core::doc::Image| Ok(vec![Word { text: "Invoice".into(), rect: [40.0, 40.0, 100.0, 30.0] }]);
+    let s = ocr_pdf(&src, &out, &fake).unwrap();
+    assert_eq!((s.pages_read, s.pages_with_text, s.words), (1, 0, 1));
+    assert!(slater_core::doc::Doc::open(out.to_str().unwrap()).unwrap().page_text(0).unwrap().all().contains("Invoice"));
+    // The output now has text, so a second run reads nothing and changes nothing.
+    let out2 = dir.path().join("ocr2.pdf");
+    let s2 = ocr_pdf(&out, &out2, &fake).unwrap();
+    assert_eq!((s2.pages_read, s2.pages_with_text), (0, 1));
+}

@@ -45,7 +45,7 @@ history of steps per tab.
 9. **Redaction** is already in; add the pixel-uniformity check and the stricter sweep from RULES.
 
 ## OCR
-First cut is in: `slater ocr SRC OUT` reads pages with no text through the Windows recogniser and writes an invisible text layer (tested on Linux with given words; the recogniser itself runs on Windows only). Still to do: the button, progress, a PaddleOCR engine for Linux, non-Latin text, rotated pages.
+The invisible-text writer is in and tested (`core::ocr::write_layer`); no recogniser is chosen. Engines are being compared in a bake-off (Tesseract, ocrs, PaddleOCR on rten, as Slate, PdfCraft and Darkline use them) before one is wired in. No platform-only engine.
 
 Scanned pages have no text, so search, selection and the CLI see nothing. Plan from
 the earlier notes: PaddleOCR via ONNX for portability, models downloaded on first use
