@@ -5,6 +5,7 @@
 
 mod app;
 mod cache;
+mod find;
 mod home;
 mod icons;
 mod log;

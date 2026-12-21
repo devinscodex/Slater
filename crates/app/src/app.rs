@@ -48,6 +48,7 @@ pub struct App {
     pub(crate) keys: Keymap,
     pub(crate) cache: Cache,
     pub(crate) recents: Vec<PathBuf>,
+    places: slater_core::prefs::Places,
     pub(crate) settings: SettingsState,
 }
 
@@ -73,6 +74,7 @@ impl App {
             keys: store::load_keys(),
             cache: Cache::new(CACHE_BYTES),
             recents: recent::load(),
+            places: store::load_places(),
             settings: SettingsState::default(),
         };
         if let Some(p) = path {
@@ -103,6 +105,10 @@ impl App {
                     Panel::Auto => Side::Outline,
                 };
                 recent::add(&mut self.recents, &path);
+                let mut tab = tab;
+                if let Some(p) = self.places.get(&path.to_string_lossy()) {
+                    tab.restore(p);
+                }
                 self.tabs.push(tab);
                 self.active = self.tabs.len() - 1;
                 self.error = None;
@@ -119,6 +125,8 @@ impl App {
             return;
         }
         let t = self.tabs.remove(i);
+        self.places.set(t.place());
+        store::save_places(&self.places);
         self.cache.drop_tab(t.id);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
         if i < self.active {
@@ -168,6 +176,9 @@ impl App {
                     ctx.copy_text(text);
                 }
             }
+            Command::Find if n > 0 => self.tabs[self.active].find_open(),
+            Command::FindNext if n > 0 => self.tabs[self.active].find_move(true),
+            Command::FindPrevious if n > 0 => self.tabs[self.active].find_move(false),
             Command::Settings => self.settings.open = !self.settings.open,
             _ => {}
         }
@@ -365,17 +376,38 @@ impl App {
     }
 }
 
+impl App {
+    /// Remember where each open file was, so opening it again resumes there.
+    fn remember_places(&mut self) {
+        for t in &self.tabs {
+            self.places.set(t.place());
+        }
+        store::save_places(&self.places);
+    }
+}
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.cache.begin_frame();
+        if ctx.input(|i| i.viewport().close_requested()) {
+            self.remember_places();
+        }
         self.handle_input(&ctx);
+        if let Some(t) = self.tabs.get_mut(self.active) {
+            if t.find_step() {
+                ctx.request_repaint();
+            }
+        }
 
         let frame = |c| egui::Frame::new().fill(c).inner_margin(egui::Margin::symmetric(8, 4));
         egui::Panel::top("tabs").frame(frame(theme::CANVAS)).show(ui, |ui| self.tab_row(ui));
         let doc_view = !self.tabs.is_empty() && !self.settings.open;
         if doc_view {
             egui::Panel::top("toolbar").frame(frame(theme::CHROME)).show(ui, |ui| self.toolbar(ui));
+        }
+        if doc_view && self.tabs[self.active].find.is_some() {
+            egui::Panel::top("find").frame(frame(theme::CHROME)).show(ui, |ui| self.find_bar(ui));
         }
         if let Some(msg) = self.error.clone() {
             egui::Panel::top("error").frame(frame(theme::MENU)).show(ui, |ui| {

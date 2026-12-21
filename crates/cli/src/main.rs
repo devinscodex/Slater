@@ -17,6 +17,7 @@ const USAGE: &str = "usage:
   slater render FILE PAGE OUT.png
   slater text FILE PAGE
   slater outline FILE
+  slater find FILE NEEDLE
   slater redact SRC OUT PAGE:X0,Y0,X1,Y1... [--include-foreign]
 (pages are 0-based; rectangles are page points, origin top left)";
 
@@ -33,6 +34,7 @@ fn main() {
         ["render", path, page, out] => render(path, page, out),
         ["text", path, page] => text(path, page),
         ["outline", path] => outline(path),
+        ["find", path, needle] => find(path, needle),
         ["redact", src, out, rest @ ..] if !rest.is_empty() => redact(src, out, rest),
         _ => {
             eprintln!("{USAGE}");
@@ -57,6 +59,18 @@ fn text(path: &str, page: &str) -> slater_core::Result<()> {
         return Err(format!("the file has {} pages", doc.page_count()).into());
     }
     println!("{}", json!({ "page": page, "text": doc.page_text(page)?.all() }));
+    Ok(())
+}
+
+fn find(path: &str, needle: &str) -> slater_core::Result<()> {
+    let doc = slater_core::doc::Doc::open(path)?;
+    let mut hits = Vec::new();
+    for page in 0..doc.page_count() {
+        for r in doc.search_page(page, needle)? {
+            hits.push(json!({ "page": page, "rect": [r.x0, r.y0, r.x1, r.y1] }));
+        }
+    }
+    println!("{}", json!({ "hits": hits }));
     Ok(())
 }
 

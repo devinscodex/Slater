@@ -14,6 +14,7 @@ use eframe::egui::Pos2;
 use slater_core::doc::{Doc, OutlineItem};
 use slater_core::layout::{self, Arrange, Layout};
 use slater_core::outline_view;
+use slater_core::prefs::Place;
 use slater_core::text::PageText;
 use slater_core::Rect;
 
@@ -60,6 +61,24 @@ pub struct Sel {
     pub head: usize,
 }
 
+/// A search of the document: pages are searched a few per frame so the window never stalls.
+#[derive(Default)]
+pub struct Find {
+    pub needle: String,
+    /// The needle the hits belong to; a difference starts a new search.
+    searched: String,
+    /// (page, box in page points), in page order.
+    pub hits: Vec<(usize, Rect)>,
+    next_page: usize,
+    pub current: Option<usize>,
+    jumped: bool,
+    /// Put the cursor in the box on the next frame.
+    pub focus: bool,
+}
+
+/// Pages searched per frame.
+const FIND_BATCH: usize = 8;
+
 pub struct Tab {
     pub id: u64,
     pub doc: Doc,
@@ -89,6 +108,7 @@ pub struct Tab {
     /// Characters of the pages looked at, read on first use.
     texts: HashMap<usize, PageText>,
     pub sel: Option<Sel>,
+    pub find: Option<Find>,
     /// The page the side panel last scrolled to, so it follows the view but not a click in itself.
     pub panel_seen: usize,
     /// Scroll offset, size and screen position of the page area in pixels, as of the last frame.
@@ -130,6 +150,7 @@ impl Tab {
             page_box: "1".into(),
             texts: HashMap::new(),
             sel: None,
+            find: None,
             panel_seen: usize::MAX,
             scroll_y: 0.0,
             scroll_x: 0.0,
@@ -182,6 +203,87 @@ impl Tab {
     pub fn selected_text(&mut self) -> Option<String> {
         let s = self.sel.filter(|s| s.anchor != s.head)?;
         Some(self.text(s.page).text(PageText::range(s.anchor, s.head)))
+    }
+
+    /// Where this file was left, to resume there next time.
+    pub fn place(&self) -> Place {
+        Place { path: self.path.to_string_lossy().into_owned(), page: self.current_page, zoom: self.zoom, per_row: self.arrange.per_row, auto: self.auto_columns }
+    }
+
+    /// Resume at a remembered place.
+    pub fn restore(&mut self, p: &Place) {
+        self.arrange.per_row = p.per_row;
+        self.auto_columns = p.auto;
+        self.zoom = p.zoom.clamp(MIN_ZOOM, MAX_ZOOM);
+        self.fit = Fit::None;
+        self.current_page = p.page.min(self.doc.page_count().saturating_sub(1));
+        self.scroll = Some(Scroll::Page(self.current_page));
+    }
+
+    /// Open the find bar (or put the cursor back in it).
+    pub fn find_open(&mut self) {
+        self.find.get_or_insert_with(Find::default).focus = true;
+    }
+
+    /// Search a few more pages, and jump to the first hit once there is one.
+    /// True while there is more to do (the caller asks for another frame).
+    pub fn find_step(&mut self) -> bool {
+        let Some(f) = self.find.as_mut() else { return false };
+        if f.needle != f.searched {
+            f.searched = f.needle.clone();
+            f.hits.clear();
+            (f.next_page, f.current, f.jumped) = (0, None, false);
+        }
+        let count = self.doc.page_count();
+        if f.searched.is_empty() {
+            return false;
+        }
+        let end = (f.next_page + FIND_BATCH).min(count);
+        for page in f.next_page..end {
+            for r in self.doc.search_page(page, &f.searched).unwrap_or_default() {
+                f.hits.push((page, r));
+            }
+        }
+        f.next_page = end;
+        if !f.jumped && !f.hits.is_empty() {
+            f.jumped = true;
+            // The first hit on or after the page being read, else the first of all.
+            let at = f.hits.iter().position(|h| h.0 >= self.current_page).unwrap_or(0);
+            self.find_go(at);
+        }
+        self.find.as_ref().is_some_and(|f| f.next_page < count)
+    }
+
+    /// Make hit `i` the current one and bring it into view.
+    pub fn find_go(&mut self, i: usize) {
+        let Some(f) = self.find.as_mut() else { return };
+        let Some(&(page, r)) = f.hits.get(i) else { return };
+        f.current = Some(i);
+        if self.is_grid() {
+            self.go_to_page(page);
+        } else if let Some(p) = self.layout.pages.get(page) {
+            // A little above the hit, so it is not pinned to the very top.
+            self.scroll = Some(Scroll::Top(p.y + (r.y0 - 80.0 / self.zoom.max(MIN_ZOOM)).max(0.0)));
+            self.current_page = page;
+        }
+    }
+
+    /// Step to the next or previous hit, wrapping round.
+    pub fn find_move(&mut self, forward: bool) {
+        let Some(f) = self.find.as_ref() else { return };
+        let n = f.hits.len();
+        if n == 0 {
+            return;
+        }
+        let cur = f.current.unwrap_or(if forward { n - 1 } else { 0 });
+        self.find_go(if forward { (cur + 1) % n } else { (cur + n - 1) % n });
+    }
+
+    /// Boxes to highlight on `page`, and whether each is the current hit.
+    pub fn find_rects(&self, page: usize) -> Vec<(Rect, bool)> {
+        let Some(f) = self.find.as_ref() else { return Vec::new() };
+        let from = f.hits.partition_point(|h| h.0 < page);
+        f.hits[from..].iter().enumerate().take_while(|(_, h)| h.0 == page).map(|(k, h)| (h.1, f.current == Some(from + k))).collect()
     }
 
     /// Double-click on a page of a multi-page view: that page alone at 100%.

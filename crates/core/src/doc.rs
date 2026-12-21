@@ -89,6 +89,24 @@ impl Doc {
         out
     }
 
+    /// Boxes (page points, origin top left) where `needle` occurs on `page`.
+    /// Case-insensitive; a match that wraps onto a second line gives two boxes.
+    pub fn search_page(&self, page: usize, needle: &str) -> crate::Result<Vec<mupdf::Rect>> {
+        if needle.is_empty() {
+            return Ok(Vec::new());
+        }
+        let tp = self.inner.load_page(page as i32)?.to_text_page(mupdf::text_page::TextPageFlags::empty())?;
+        let (ox, oy) = self.origins[page];
+        Ok(tp
+            .search(needle)?
+            .into_iter()
+            .map(|q| {
+                let r = mupdf::Rect::from(q);
+                mupdf::Rect { x0: r.x0 - ox, y0: r.y0 - oy, x1: r.x1 - ox, y1: r.y1 - oy }
+            })
+            .collect())
+    }
+
     /// The characters of a page with their boxes, for selecting and copying.
     pub fn page_text(&self, page: usize) -> crate::Result<crate::text::PageText> {
         crate::text::build(&self.inner, page, self.origins[page])

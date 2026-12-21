@@ -4,7 +4,7 @@
 //! write is ignored: settings must never be the thing that breaks the app.
 
 use slater_core::keys::Keymap;
-use slater_core::prefs::Prefs;
+use slater_core::prefs::{Places, Prefs};
 
 use crate::log;
 
@@ -33,4 +33,12 @@ pub fn load_keys() -> Keymap {
 
 pub fn save_keys(k: &Keymap) {
     write("keys.txt", &k.to_text());
+}
+
+pub fn load_places() -> Places {
+    Places::from_text(&read("places.txt"))
+}
+
+pub fn save_places(p: &Places) {
+    write("places.txt", &p.to_text());
 }

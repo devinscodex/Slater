@@ -67,6 +67,60 @@ impl Prefs {
     }
 }
 
+/// Where a file was left: the page, zoom and layout, so opening it again resumes there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub path: String,
+    pub page: usize,
+    pub zoom: f32,
+    pub per_row: usize,
+    /// Pages per row followed the zoom (Auto) rather than a chosen count.
+    pub auto: bool,
+}
+
+/// The files last read, newest first, as one tab-separated line each.
+#[derive(Default, Debug, PartialEq)]
+pub struct Places {
+    pub list: Vec<Place>,
+}
+
+/// How many files are remembered.
+const MAX_PLACES: usize = 200;
+
+impl Places {
+    pub fn get(&self, path: &str) -> Option<&Place> {
+        self.list.iter().find(|p| p.path == path)
+    }
+
+    /// Record a place, moving it to the front.
+    pub fn set(&mut self, place: Place) {
+        self.list.retain(|p| p.path != place.path);
+        self.list.insert(0, place);
+        self.list.truncate(MAX_PLACES);
+    }
+
+    pub fn to_text(&self) -> String {
+        self.list.iter().map(|p| format!("{}\t{}\t{}\t{}\t{}\n", p.path, p.page, p.zoom, p.per_row, p.auto)).collect()
+    }
+
+    /// Lines that do not parse are skipped.
+    pub fn from_text(text: &str) -> Places {
+        let list = text
+            .lines()
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                let [path, page, zoom, per_row, auto] = f[..] else { return None };
+                let (zoom, per_row): (f32, usize) = (zoom.parse().ok()?, per_row.parse().ok()?);
+                if !zoom.is_finite() || zoom <= 0.0 || !crate::layout::PER_ROW_CHOICES.contains(&per_row) {
+                    return None;
+                }
+                Some(Place { path: path.into(), page: page.parse().ok()?, zoom, per_row, auto: auto.parse().ok()? })
+            })
+            .collect();
+        Places { list }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,5 +136,18 @@ mod tests {
     fn bad_values_fall_back_to_the_defaults() {
         let p = Prefs::from_text("dark-pages = maybe\nper-row = 3\npanel = sideways\nwhat = 1\n");
         assert_eq!(p, Prefs::default());
+    }
+
+    #[test]
+    fn places_round_trip_newest_first_and_skip_bad_lines() {
+        let mut p = Places::default();
+        p.set(Place { path: "a.pdf".into(), page: 3, zoom: 1.5, per_row: 1, auto: true });
+        p.set(Place { path: "b.pdf".into(), page: 9, zoom: 0.25, per_row: 8, auto: false });
+        p.set(Place { path: "a.pdf".into(), page: 4, zoom: 1.5, per_row: 1, auto: true });
+        assert_eq!(p.list[0].path, "a.pdf");
+        assert_eq!(p.list.len(), 2);
+        let text = p.to_text() + "garbage\nc.pdf\tx\t1\t1\ttrue\nd.pdf\t1\t1\t3\ttrue\n";
+        assert_eq!(Places::from_text(&text), p);
+        assert_eq!(p.get("b.pdf").unwrap().page, 9);
     }
 }

@@ -31,11 +31,14 @@ pub enum Command {
     FirstPage,
     LastPage,
     Copy,
+    Find,
+    FindNext,
+    FindPrevious,
     Settings,
 }
 
 impl Command {
-    pub const ALL: [Command; 17] = [
+    pub const ALL: [Command; 20] = [
         Command::Open,
         Command::CloseTab,
         Command::NextTab,
@@ -52,6 +55,9 @@ impl Command {
         Command::FirstPage,
         Command::LastPage,
         Command::Copy,
+        Command::Find,
+        Command::FindNext,
+        Command::FindPrevious,
         Command::Settings,
     ];
 
@@ -74,6 +80,9 @@ impl Command {
             Command::FirstPage => "first-page",
             Command::LastPage => "last-page",
             Command::Copy => "copy",
+            Command::Find => "find",
+            Command::FindNext => "find-next",
+            Command::FindPrevious => "find-previous",
             Command::Settings => "settings",
         }
     }
@@ -97,6 +106,9 @@ impl Command {
             Command::FirstPage => "First page",
             Command::LastPage => "Last page",
             Command::Copy => "Copy selected text",
+            Command::Find => "Find in document",
+            Command::FindNext => "Find next",
+            Command::FindPrevious => "Find previous",
             Command::Settings => "Open settings",
         }
     }
@@ -120,6 +132,9 @@ impl Command {
             Command::FirstPage => "Home",
             Command::LastPage => "End",
             Command::Copy => "Ctrl+C",
+            Command::Find => "Ctrl+F",
+            Command::FindNext => "F3",
+            Command::FindPrevious => "Shift+F3",
             Command::Settings => "Ctrl+,",
         })
     }

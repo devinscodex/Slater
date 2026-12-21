@@ -23,6 +23,7 @@ pub enum Icon {
     Help,
     Info,
     ArrowLeft,
+    ArrowRight,
     Reset,
 }
 
@@ -131,6 +132,11 @@ pub fn paint(ui: &Ui, icon: Icon, r: Rect, color: Color32, on: bool) {
             line((12.5, 8.0), (3.5, 8.0));
             line((7.0, 4.5), (3.5, 8.0));
             line((7.0, 11.5), (3.5, 8.0));
+        }
+        Icon::ArrowRight => {
+            line((3.5, 8.0), (12.5, 8.0));
+            line((9.0, 4.5), (12.5, 8.0));
+            line((9.0, 11.5), (12.5, 8.0));
         }
         Icon::Reset => {
             line((2.5, 6.5), (11.5, 6.5));

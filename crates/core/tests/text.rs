@@ -58,3 +58,18 @@ fn a_point_below_all_text_still_lands_on_the_nearest_line() {
     let (_d, t) = open();
     assert_eq!(t.index_at(0.0, 190.0), t.index_at(0.0, 88.0));
 }
+
+#[test]
+fn search_finds_matches_ignoring_case_and_gives_their_boxes() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("t.pdf");
+    hello(&p);
+    let doc = Doc::open(p.to_str().unwrap()).unwrap();
+    let hits = doc.search_page(0, "WORLD").unwrap();
+    assert_eq!(hits.len(), 1);
+    // "world" starts after "Hello " (about x = 20 + 25 pt wide... past 65) on the first line (y about 50).
+    assert!(hits[0].x0 > 65.0 && hits[0].x1 < 120.0, "{:?}", hits[0]);
+    assert!(hits[0].y0 < 55.0 && hits[0].y1 > 40.0, "{:?}", hits[0]);
+    assert!(doc.search_page(0, "absent").unwrap().is_empty());
+    assert!(doc.search_page(0, "").unwrap().is_empty());
+}

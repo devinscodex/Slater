@@ -128,6 +128,12 @@ impl App {
                         ui.painter().rect_stroke(r.expand(3.0), 4.0, Stroke::new(2.0, theme::accent()), egui::StrokeKind::Outside);
                     }
                 }
+                for (b, current) in self.tabs[t].find_rects(i) {
+                    let rr = Rect::from_min_max(r.min + Vec2::new(b.x0 * z, b.y0 * z), r.min + Vec2::new(b.x1 * z, b.y1 * z));
+                    // Darkline's search ink: amber for hits, ember for the current one.
+                    let c = if current { Color32::from_rgba_unmultiplied(0xea, 0x58, 0x0c, 115) } else { Color32::from_rgba_unmultiplied(0xf5, 0x9e, 0x0b, 102) };
+                    ui.painter().rect_filled(rr, 1.0, c);
+                }
                 // Grid: click selects the page. Columns and spreads: drag selects text.
                 // Any multi-page view: double-click opens the page alone at 100%.
                 let resp = ui.interact(r, ui.scope_id().with(("page", i)), Sense::click_and_drag());
