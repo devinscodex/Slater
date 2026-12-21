@@ -34,11 +34,12 @@ pub enum Command {
     Find,
     FindNext,
     FindPrevious,
+    Ocr,
     Settings,
 }
 
 impl Command {
-    pub const ALL: [Command; 20] = [
+    pub const ALL: [Command; 21] = [
         Command::Open,
         Command::CloseTab,
         Command::NextTab,
@@ -58,6 +59,7 @@ impl Command {
         Command::Find,
         Command::FindNext,
         Command::FindPrevious,
+        Command::Ocr,
         Command::Settings,
     ];
 
@@ -83,6 +85,7 @@ impl Command {
             Command::Find => "find",
             Command::FindNext => "find-next",
             Command::FindPrevious => "find-previous",
+            Command::Ocr => "ocr",
             Command::Settings => "settings",
         }
     }
@@ -109,6 +112,7 @@ impl Command {
             Command::Find => "Find in document",
             Command::FindNext => "Find next",
             Command::FindPrevious => "Find previous",
+            Command::Ocr => "Recognize text (OCR)",
             Command::Settings => "Open settings",
         }
     }
@@ -135,6 +139,7 @@ impl Command {
             Command::Find => "Ctrl+F",
             Command::FindNext => "F3",
             Command::FindPrevious => "Shift+F3",
+            Command::Ocr => "Ctrl+Shift+R",
             Command::Settings => "Ctrl+,",
         })
     }

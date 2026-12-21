@@ -109,6 +109,8 @@ pub struct Tab {
     texts: HashMap<usize, PageText>,
     pub sel: Option<Sel>,
     pub find: Option<Find>,
+    /// Pages with no text, which OCR would read.
+    pub scans: crate::ocr_job::Scans,
     /// The page the side panel last scrolled to, so it follows the view but not a click in itself.
     pub panel_seen: usize,
     /// Scroll offset, size and screen position of the page area in pixels, as of the last frame.
@@ -135,7 +137,7 @@ impl Tab {
             layout: layout::layout(doc.page_sizes(), arrange),
             layout_key: key(doc.page_count(), &arrange),
             doc,
-            path,
+            path: path.clone(),
             zoom: 1.0,
             auto_columns: per_row.is_none(),
             arrange,
@@ -151,6 +153,7 @@ impl Tab {
             texts: HashMap::new(),
             sel: None,
             find: None,
+            scans: crate::ocr_job::Scans::start(&path),
             panel_seen: usize::MAX,
             scroll_y: 0.0,
             scroll_x: 0.0,
@@ -221,6 +224,11 @@ impl Tab {
     }
 
     /// Open the find bar (or put the cursor back in it).
+    /// Whether the search has gone through every page.
+    pub fn find_done(&self) -> bool {
+        self.find.as_ref().is_some_and(|f| f.next_page >= self.doc.page_count())
+    }
+
     pub fn find_open(&mut self) {
         self.find.get_or_insert_with(Find::default).focus = true;
     }

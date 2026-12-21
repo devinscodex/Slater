@@ -46,7 +46,7 @@ history of steps per tab.
 9. **Redaction** is already in; add the pixel-uniformity check and the stricter sweep from RULES.
 
 ## OCR
-In: `slater ocr SRC OUT` reads pages that have no text with PaddleOCR PP-OCRv6 small on `rten` (bake-off winner: word F1 0.87 on clean scans, reads a rotated page) and writes an invisible text layer; models (38 MB) are downloaded once and checked by SHA-256. Pages that already have text, or Slater's mark, are skipped. Still to do: an OCR button and progress in the app, a language choice, curved or touching lines, rotated pages that carry a /Rotate entry.
+In: `slater ocr SRC OUT` reads pages that have no text with PaddleOCR PP-OCRv6 small on `rten` (bake-off winner: word F1 0.87 on clean scans, reads a rotated page) and writes an invisible text layer; models (38 MB) are downloaded once and checked by SHA-256. Pages that already have text, or Slater's mark, are skipped. In the window: menu item (Ctrl+Shift+R), a "Recognize this file" button in the find bar when a search finds nothing, a "No text" badge on scan thumbnails, a bottom progress strip with Cancel, a one-time download confirm, and a Settings > Text recognition page. The result is always a new file the reader names. Still to do: a language choice, curved or touching lines, rotated pages that carry a /Rotate entry.
 
 Scanned pages have no text, so search, selection and the CLI see nothing. Plan from
 the earlier notes: PaddleOCR via ONNX for portability, models downloaded on first use
@@ -57,3 +57,6 @@ decision (ONNX runtime), so it needs a spike and a size check before commit.
 ## Later or cut
 3D (held until a sample file), text editing in place (last), right to left and
 translations (cut in SCOPE.md).
+
+## Build profile (measured 2026-12-21, Linux, 24 cores)
+Thin LTO, 16 codegen units and debuginfo stripping, taken from Tern's workspace, against the default release profile: clean build 44 s to 59 s; slater-app 22.3 MB to 21.3 MB; slater CLI 25.4 MB to 25.5 MB; OCR of one scan unchanged within noise (5.0 s vs 5.0 s; the odd 2.3 s runs appear with both builds). Kept for the smaller app exe; it is not a speed-up. `rten` is built at opt-level 3 in dev builds, because the unoptimised network is unusably slow.

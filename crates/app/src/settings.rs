@@ -22,6 +22,7 @@ const PAGE_W: f32 = 728.0;
 pub enum Page {
     General,
     Appearance,
+    Recognition,
     Shortcuts,
     Troubleshooting,
     About,
@@ -29,9 +30,10 @@ pub enum Page {
 
 impl Page {
     /// Rail order: name and icon. A gap in the rail follows `GROUP_ENDS`.
-    const ALL: [(Page, &'static str, Icon); 5] = [
+    const ALL: [(Page, &'static str, Icon); 6] = [
         (Page::General, "General", Icon::Sliders),
         (Page::Appearance, "Appearance", Icon::Appearance),
+        (Page::Recognition, "Text recognition", Icon::Sliders),
         (Page::Shortcuts, "Keyboard shortcuts", Icon::Keyboard),
         (Page::Troubleshooting, "Troubleshooting", Icon::Help),
         (Page::About, "About", Icon::Info),
@@ -166,6 +168,7 @@ impl App {
                     match self.settings.page {
                         Page::General => self.general_page(ui),
                         Page::Appearance => self.appearance_page(ui),
+                        Page::Recognition => self.recognition_page(ui),
                         Page::Shortcuts => self.shortcuts_page(ui),
                         Page::Troubleshooting => self.troubleshooting_page(ui),
                         Page::About => self.about_page(ui),
@@ -241,6 +244,49 @@ impl App {
         if flipped {
             self.cache.clear();
             store::save_prefs(&self.prefs);
+        }
+    }
+
+    fn recognition_page(&mut self, ui: &mut egui::Ui) {
+        let dir = slater_core::ocr_models::default_dir();
+        let ready = dir.as_ref().is_some_and(|d| slater_core::ocr_models::looks_present(d));
+        let (busy, downloading) = (self.ocr.busy(), self.ocr.downloading());
+        let failed = self.ocr.models_error.clone();
+        let mut fetch = false;
+        card(ui, |ui| {
+            setting(ui, "Models", Some("PaddleOCR PP-OCRv6 small, 38 MB, Apache-2.0. Downloaded once, and checked before use."), |ui| {
+                if downloading {
+                    ui.label(RichText::new(self.ocr.progress_text()).color(theme::MUTED));
+                } else if ready {
+                    ui.label(RichText::new("Ready").color(theme::accent()));
+                } else {
+                    fetch = ui.add_enabled(!busy, egui::Button::new(if failed.is_some() { "Try again" } else { "Download" })).clicked();
+                }
+            });
+            if let Some(e) = &failed {
+                ui.label(RichText::new(e).size(12.0).color(theme::MUTED));
+            }
+            row_sep(ui);
+            setting(ui, "Model folder", None, |ui| {
+                if let Some(d) = &dir {
+                    if ui.button("Open folder").clicked() {
+                        let _ = std::fs::create_dir_all(d);
+                        let opener = if cfg!(windows) { "explorer.exe" } else { "xdg-open" };
+                        let _ = std::process::Command::new(opener).arg(d).spawn();
+                    }
+                }
+            });
+            if let Some(d) = &dir {
+                ui.add(egui::Label::new(RichText::new(d.display().to_string()).size(12.0).color(theme::MUTED)).selectable(true));
+            }
+        });
+        card(ui, |ui| {
+            setting(ui, "Result", Some("Recognizing always writes a new copy. The original is never changed."), |ui| {
+                ui.label(RichText::new("name (OCR).pdf").color(theme::MUTED));
+            });
+        });
+        if fetch {
+            self.download_models();
         }
     }
 

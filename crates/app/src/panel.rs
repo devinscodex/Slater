@@ -79,6 +79,7 @@ impl App {
                 let (w0, h0) = tab.doc.page_sizes()[page];
                 let fit = (THUMB_BOX / w0.max(1.0)).min(THUMB_BOX / h0.max(1.0));
                 let (cur, sel) = (page == tab.current_page, tab.selected == Some(page));
+                let scan = tab.scans.pages().binary_search(&page).is_ok();
                 if cur {
                     ui.painter().rect_filled(rect, 6.0, theme::PRESSED);
                 } else if resp.hovered() {
@@ -92,6 +93,9 @@ impl App {
                 ui.painter().rect_filled(thumb, 0.0, paper);
                 if let Some(tex) = self.image(&ctx, t, page, fit * ppp, &mut budget) {
                     ui.painter().image(tex.id(), thumb, crate::app::uv(), Color32::WHITE);
+                }
+                if scan {
+                    badge(ui, thumb, "No text");
                 }
                 if sel {
                     ui.painter().rect_stroke(thumb, 2.0, Stroke::new(2.0, theme::accent()), egui::StrokeKind::Outside);
@@ -187,4 +191,13 @@ fn paint_arrow(ui: &egui::Ui, c: Pos2, open: bool, color: Color32) {
         vec![Pos2::new(c.x - s * 0.6, c.y - s), Pos2::new(c.x - s * 0.6, c.y + s), Pos2::new(c.x + s * 0.8, c.y)]
     };
     ui.painter().add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
+}
+
+/// A small label in the bottom right corner of a thumbnail.
+fn badge(ui: &egui::Ui, thumb: Rect, text: &str) {
+    let font = FontId::proportional(10.0);
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, theme::SECONDARY);
+    let r = Rect::from_min_size(thumb.right_bottom() - galley.size() - Vec2::new(10.0, 6.0), galley.size() + Vec2::new(8.0, 2.0));
+    ui.painter().rect_filled(r, 8.0, Color32::from_black_alpha(190));
+    ui.painter().galley(r.min + Vec2::new(4.0, 1.0), galley, theme::SECONDARY);
 }

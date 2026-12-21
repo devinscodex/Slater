@@ -14,6 +14,7 @@ use slater_core::layout::PER_ROW_CHOICES;
 use slater_core::prefs::{Panel, Prefs};
 
 use crate::cache::Cache;
+use crate::ocr_job::OcrState;
 use crate::icons::{icon_button, icon_button_sized, Icon};
 use crate::settings::{Page, SettingsState};
 use crate::settings_keys::chord_of;
@@ -41,7 +42,7 @@ pub struct App {
     pub(crate) tabs: Vec<Tab>,
     pub(crate) active: usize,
     next_id: u64,
-    error: Option<String>,
+    pub(crate) error: Option<String>,
     pub(crate) panel_open: bool,
     pub(crate) side: Side,
     pub(crate) prefs: Prefs,
@@ -50,6 +51,7 @@ pub struct App {
     pub(crate) recents: Vec<PathBuf>,
     places: slater_core::prefs::Places,
     pub(crate) settings: SettingsState,
+    pub(crate) ocr: OcrState,
 }
 
 /// The whole of a texture.
@@ -76,6 +78,7 @@ impl App {
             recents: recent::load(),
             places: store::load_places(),
             settings: SettingsState::default(),
+            ocr: OcrState::default(),
         };
         if let Some(p) = path {
             app.open(p);
@@ -179,6 +182,7 @@ impl App {
             Command::Find if n > 0 => self.tabs[self.active].find_open(),
             Command::FindNext if n > 0 => self.tabs[self.active].find_move(true),
             Command::FindPrevious if n > 0 => self.tabs[self.active].find_move(false),
+            Command::Ocr => self.start_ocr(),
             Command::Settings => self.settings.open = !self.settings.open,
             _ => {}
         }
@@ -240,11 +244,16 @@ impl App {
     // ---- chrome ----------------------------------------------------------
 
     fn menu_item(&mut self, ui: &mut egui::Ui, label: &str, cmd: Option<Command>) -> bool {
+        self.menu_item_if(ui, label, cmd, true)
+    }
+
+    /// A menu row that is greyed out and does nothing when `enabled` is false.
+    fn menu_item_if(&mut self, ui: &mut egui::Ui, label: &str, cmd: Option<Command>, enabled: bool) -> bool {
         let mut b = egui::Button::new(label);
         if let Some(ch) = cmd.and_then(|c| self.keys.chord(c)) {
             b = b.shortcut_text(ch.to_string());
         }
-        let clicked = ui.add(b).clicked();
+        let clicked = ui.add_enabled(enabled, b).clicked();
         if clicked {
             ui.close();
         }
@@ -258,6 +267,10 @@ impl App {
                 ui.set_min_width(240.0);
                 if self.menu_item(ui, "Open...", Some(Command::Open)) {
                     self.pick_file();
+                }
+                let can_ocr = self.can_ocr();
+                if self.menu_item_if(ui, "Recognize text (OCR)...", Some(Command::Ocr), can_ocr) {
+                    self.start_ocr();
                 }
                 if !self.tabs.is_empty() && self.menu_item(ui, "Close tab", Some(Command::CloseTab)) {
                     self.close_tab(self.active);
@@ -400,6 +413,7 @@ impl eframe::App for App {
             }
         }
 
+        self.ocr_frame(ui);
         let frame = |c| egui::Frame::new().fill(c).inner_margin(egui::Margin::symmetric(8, 4));
         egui::Panel::top("tabs").frame(frame(theme::CANVAS)).show(ui, |ui| self.tab_row(ui));
         let doc_view = !self.tabs.is_empty() && !self.settings.open;

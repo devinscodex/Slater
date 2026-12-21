@@ -72,6 +72,20 @@ pub fn ocr_pdf(src: &Path, out: &Path, recognize: &dyn Fn(&Image) -> crate::Resu
     Ok(stats)
 }
 
+/// 0-based pages of `src` that OCR would read: no text of their own and no Slater mark.
+/// The window uses it to show which pages are scans and whether OCR is worth offering.
+pub fn pages_needing_ocr(src: &Path) -> crate::Result<Vec<usize>> {
+    let doc = Doc::open(&src.to_string_lossy())?;
+    let done = marked_pages(src)?;
+    let mut out = Vec::new();
+    for page in 0..doc.page_count() {
+        if !done.contains(&page) && doc.page_text(page)?.chars.len() < HAS_TEXT {
+            out.push(page);
+        }
+    }
+    Ok(out)
+}
+
 /// 0-based indices of pages that carry Slater's own OCR mark.
 fn marked_pages(src: &Path) -> crate::Result<std::collections::HashSet<usize>> {
     let pdf = Document::load(src)?;

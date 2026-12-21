@@ -27,15 +27,20 @@ pub fn present(dir: &Path) -> bool {
     FILES.iter().all(|f| sha256_file(&dir.join(f.0)).is_some_and(|h| h == f.3))
 }
 
+/// A cheap look (no checksums): every model file exists. `ensure` is what proves them.
+pub fn looks_present(dir: &Path) -> bool {
+    FILES.iter().all(|f| dir.join(f.0).is_file())
+}
+
 /// Download whatever is missing or damaged into `dir`. `say` is told what is happening.
 pub fn ensure(dir: &Path, say: &dyn Fn(&str)) -> crate::Result<()> {
     std::fs::create_dir_all(dir)?;
-    for (name, repo, remote, sum) in FILES {
+    for (n, (name, repo, remote, sum)) in FILES.into_iter().enumerate() {
         let dest = dir.join(name);
         if sha256_file(&dest).is_some_and(|h| h == sum) {
             continue;
         }
-        say(&format!("downloading {name} ({repo})"));
+        say(&format!("Downloading models, file {} of {} ({repo})", n + 1, FILES.len()));
         let tmp = dir.join(format!("{name}.part"));
         let url = format!("https://huggingface.co/PaddlePaddle/{repo}/resolve/main/{remote}");
         let status = Command::new("curl").args(["-fL", "--silent", "--show-error", "--retry", "2", "-o"]).arg(&tmp).arg(&url).status().map_err(|e| format!("cannot run curl to download models: {e}"))?;

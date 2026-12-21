@@ -13,9 +13,12 @@ impl App {
     pub(crate) fn find_bar(&mut self, ui: &mut egui::Ui) {
         let t = self.active;
         let id = Id::unique(FIND_BOX);
+        let busy = self.ocr.busy();
         let tab = &mut self.tabs[t];
+        let offer = tab.find.as_ref().is_some_and(|f| !f.needle.is_empty() && f.hits.is_empty()) && tab.find_done() && !tab.scans.pages().is_empty();
         let Some(f) = tab.find.as_mut() else { return };
         let mut action = None;
+        let mut ocr = false;
         ui.horizontal(|ui| {
             let edit = ui.add(egui::TextEdit::singleline(&mut f.needle).id(id).hint_text("Find in document").desired_width(280.0));
             if f.focus {
@@ -38,6 +41,10 @@ impl App {
                 _ => format!("{} / {n}", cur.map_or(0, |c| c + 1)),
             };
             ui.label(RichText::new(label).color(theme::MUTED));
+            // Nothing found, and some pages are pictures: offer to read them (as Darkline does).
+            if offer && !busy && ui.add(egui::Button::new(RichText::new("Recognize this file").color(theme::accent())).fill(egui::Color32::TRANSPARENT)).clicked() {
+                ocr = true;
+            }
             if icon_button(ui, Icon::ArrowLeft, "Previous match (Shift+Enter)", false).clicked() {
                 action = Some(Act::Previous);
             }
@@ -53,6 +60,9 @@ impl App {
             Some(Act::Previous) => tab.find_move(false),
             Some(Act::Close) => tab.find = None,
             None => {}
+        }
+        if ocr {
+            self.start_ocr();
         }
     }
 }

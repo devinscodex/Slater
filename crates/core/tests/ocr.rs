@@ -93,3 +93,15 @@ fn ocr_pdf_runs_a_given_recogniser_on_pages_without_text_only() {
     let s2 = ocr_pdf(&out, &out2, &fake).unwrap();
     assert_eq!((s2.pages_read, s2.pages_with_text), (0, 1));
 }
+
+#[test]
+fn pages_needing_ocr_lists_scans_and_stops_listing_them_once_read() {
+    use slater_core::ocr::{ocr_pdf, pages_needing_ocr};
+    let dir = tempfile::tempdir().unwrap();
+    let (src, out) = (dir.path().join("scan.pdf"), dir.path().join("ocr.pdf"));
+    blank(&src, 0);
+    assert_eq!(pages_needing_ocr(&src).unwrap(), vec![0]);
+    // A recogniser that finds nothing leaves no text, but the Slater mark still takes the page off the list.
+    ocr_pdf(&src, &out, &|_| Ok(vec![Word { text: "Invoice".into(), rect: [40.0, 40.0, 100.0, 30.0] }])).unwrap();
+    assert!(pages_needing_ocr(&out).unwrap().is_empty());
+}

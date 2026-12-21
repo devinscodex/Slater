@@ -9,6 +9,7 @@ mod find;
 mod home;
 mod icons;
 mod log;
+mod ocr_job;
 mod pages;
 mod panel;
 mod recent;
