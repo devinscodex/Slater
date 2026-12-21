@@ -10,6 +10,8 @@ hayro-interpret = "0.10.0"
 hayro-syntax = "0.10.0"
 kurbo = "0.13.2"
 lopdf = "0.48.0"
+rten = { version = "0.28.0", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28.0"
 mupdf = { version = "0.8.0", default-features = false, features = ["epub", "html", "xps", "cbz", "img", "svg", "brotli", "base14-fonts"] }
 
 [dev-dependencies]

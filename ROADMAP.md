@@ -46,7 +46,7 @@ history of steps per tab.
 9. **Redaction** is already in; add the pixel-uniformity check and the stricter sweep from RULES.
 
 ## OCR
-The invisible-text writer is in and tested (`core::ocr::write_layer`); no recogniser is chosen. Engines are being compared in a bake-off (Tesseract, ocrs, PaddleOCR on rten, as Slate, PdfCraft and Darkline use them) before one is wired in. No platform-only engine.
+In: `slater ocr SRC OUT` reads pages that have no text with PaddleOCR PP-OCRv6 small on `rten` (bake-off winner: word F1 0.87 on clean scans, reads a rotated page) and writes an invisible text layer; models (38 MB) are downloaded once and checked by SHA-256. Pages that already have text, or Slater's mark, are skipped. Still to do: an OCR button and progress in the app, a language choice, curved or touching lines, rotated pages that carry a /Rotate entry.
 
 Scanned pages have no text, so search, selection and the CLI see nothing. Plan from
 the earlier notes: PaddleOCR via ONNX for portability, models downloaded on first use

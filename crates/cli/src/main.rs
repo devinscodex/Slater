@@ -38,6 +38,7 @@ fn main() {
         ["find", path, needle] => find(path, needle),
         ["merge", out, srcs @ ..] if srcs.len() >= 2 => merge(out, srcs),
         ["extract", src, out, spec] => page_picks(0, spec, 0).and_then(|p| edit(&[src], &p, Options::default(), out)),
+        ["ocr", src, out] => ocr(src, out),
         ["split", src, dir, every] => split(src, dir, every),
         ["pages", src, out, steps] => steps_picks(steps).and_then(|p| edit(&[src], &p, Options::default(), out)),
         ["redact", src, out, rest @ ..] if !rest.is_empty() => redact(src, out, rest),
@@ -119,6 +120,16 @@ fn edit(srcs: &[&str], picks: &[Pick], opts: Options, out: &str) -> slater_core:
         json!({ "ok": true, "pages": report.pages, "checked": v.pages_checked, "links_dropped": report.links_dropped,
                 "bookmarks_dropped": report.bookmarks_dropped, "fields_renamed": report.fields_renamed })
     );
+    Ok(())
+}
+
+fn ocr(src: &str, out: &str) -> slater_core::Result<()> {
+    use slater_core::{ocr, ocr_models, ocr_paddle::Paddle};
+    let dir = ocr_models::default_dir().ok_or("no place to keep models: set SLATER_MODELS")?;
+    ocr_models::ensure(&dir, &|m| eprintln!("{m}"))?;
+    let engine = Paddle::load(&dir)?;
+    let s = ocr::ocr_pdf(Path::new(src), Path::new(out), &|img| engine.recognize(img))?;
+    println!("{}", json!({ "ok": true, "pages_read": s.pages_read, "pages_with_text": s.pages_with_text, "pages_skipped_rotated": s.pages_skipped, "words": s.words }));
     Ok(())
 }
 
